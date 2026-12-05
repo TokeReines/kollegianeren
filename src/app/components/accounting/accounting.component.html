@@ -3,7 +3,7 @@
 
   <div class="periods">
     <mat-button-toggle-group [value]="period()" (change)="choose($event.value)" [attr.aria-label]="'ACCOUNTING_PERIOD' | translate" hideSingleSelectionIndicator>
-      @for (p of periods; track p.id) {
+      @for (p of periods(); track p.id) {
         <mat-button-toggle [value]="p.id">{{ p.label | translate }}</mat-button-toggle>
       }
     </mat-button-toggle-group>

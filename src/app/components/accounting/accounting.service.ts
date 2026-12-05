@@ -1,15 +1,15 @@
 import {Injectable, inject} from '@angular/core';
-import {deleteField, doc, query, serverTimestamp, setDoc, updateDoc, where} from 'firebase/firestore';
+import {deleteField, doc, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where} from 'firebase/firestore';
 import {Observable, combineLatest, defer, map, of, switchMap} from 'rxjs';
 import {watch, watchDoc} from '../../firebase';
-import {getDoc} from '../../read-meter';
+import {getDoc, getDocs} from '../../read-meter';
 import {Purchase} from '../../interfaces/purchase';
 import {AuthService} from '../../services/auth.service';
 import {kitchenCollection} from '../../services/kitchen-data';
 import {PurchaseService} from '../../services/purchase.service';
 import {UsageService} from '../../services/usage.service';
 import {dayName} from '../stats/stats';
-import {AccountsMonth, Bought, Removed, Settlement, fromSummary, monthsOf, settlementId} from './accounting';
+import {AccountsMonth, Bought, Removed, Settlement, fromSummary, lastSettled, monthsOf, productKey, settlementId} from './accounting';
 
 // Regnskab's purchases for a period. Most of it comes from the nightly summary (ops/stats-summary.js),
 // a read per month, and only the purchases after it are read, live, with the ones taken back since.
@@ -66,6 +66,26 @@ export class AccountingService {
     return kr === null
       ? updateDoc(ref, {[`paid.${userId}`]: deleteField()})
       : setDoc(ref, {from: dayName(from), to: dayName(to), paid: {[userId]: {kr, at: serverTimestamp()}}}, {merge: true});
+  }
+
+  // The last day of the newest period someone was marked paid for ("2026-11-30"), for "Siden
+  // sidste afregning"; null before the first. A few reads, live.
+  readonly lastSettled$: Observable<string | null> = this.auth.kitchenId$.pipe(
+    switchMap(kid => watch<Settlement>(query(kitchenCollection(kid, 'settlements'), orderBy('to', 'desc'), limit(5)))),
+    map(lastSettled));
+
+  // Today's purchase price per unit, by product key (productKey), for the Excel file's margins.
+  // Read once when exporting: a read per product.
+  async retailPrices(): Promise<Map<string, number>> {
+    const snap = await getDocs(kitchenCollection(this.auth.currentKitchenId, 'products'));
+    const prices = new Map<string, number>();
+    for (const d of snap.docs) {
+      const {name, retailPrice} = d.data() as {name?: string, retailPrice?: unknown};
+      if (name && typeof retailPrice === 'number' && retailPrice > 0) {
+        prices.set(productKey(name), retailPrice);
+      }
+    }
+    return prices;
   }
 
   // The kitchen's MobilePay number for the messages to residents.

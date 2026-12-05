@@ -1,7 +1,7 @@
 import {Injectable, inject} from '@angular/core';
 import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where} from 'firebase/firestore';
 import {Observable} from 'rxjs';
-import {EditableProduct, Product, ProductFields} from '../interfaces/product';
+import {EditableProduct, Product, ProductFields, tidyProductName} from '../interfaces/product';
 import {AuthService} from './auth.service';
 import {kitchenCollection, watchInKitchen} from './kitchen-data';
 import {UsageService} from './usage.service';
@@ -33,13 +33,13 @@ export class ProductService {
 
   add(product: ProductFields) {
     this.usage.act('product-add');
-    return addDoc(this.products(), product);
+    return addDoc(this.products(), {...product, name: tidyProductName(product.name)});
   }
 
   // Only the given fields: writing the whole product back could undo sales made meanwhile.
   update(product: Product, fields: Partial<EditableProduct>) {
     this.usage.act('product-edit');
-    return updateDoc(doc(this.products(), product.id), fields);
+    return updateDoc(doc(this.products(), product.id), typeof fields.name === 'string' ? {...fields, name: tidyProductName(fields.name)} : fields);
   }
 
   delete(product: Product) {

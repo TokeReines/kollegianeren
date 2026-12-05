@@ -17,8 +17,9 @@ import {Notify} from '../../services/notify.service';
 import {TranslateService} from '../../services/translate.service';
 import {sortValue} from '../../table-sort';
 import {TranslatePipe} from '../../translate.pipe';
-import type {SheetData} from 'write-excel-file/browser';
-import {AccountRow, Period, accounts, kroner, matchesSearch, paymentMessage, periodEnded, periodRange, sumRows, toCsv, toTable} from './accounting';
+import type {Cell, Sheet} from 'write-excel-file/browser';
+import {AccountRow, Period, Table, TableCell, accounts, dayTable, kroner, matchesSearch, paymentMessage, paymentTable, periodEnded, periodRange, productTable,
+  sinceSettled, sumRows, toCsv, toTable} from './accounting';
 import {MatCheckboxModule} from '@angular/material/checkbox';
 import {UsageService} from '../../services/usage.service';
 import {AccountingService} from './accounting.service';
@@ -40,14 +41,18 @@ export class AccountingComponent {
   private readonly notify = inject(Notify);
   private readonly accounting = inject(AccountingService);
 
-  protected readonly periods: {id: Period, label: string}[] = [
-    {id: 'thisMonth', label: 'ACCOUNTING_THIS_MONTH'},
-    {id: 'lastMonth', label: 'ACCOUNTING_LAST_MONTH'},
-    {id: 'last30', label: 'ACCOUNTING_LAST_30'},
-    {id: 'thisYear', label: 'ACCOUNTING_THIS_YEAR'},
-  ];
+  // Siden sidste afregning: from the day after the newest period someone was marked paid for.
+  private readonly settledTo = toSignal(this.accounting.lastSettled$, {initialValue: null});
+  protected readonly sinceLast = computed(() => sinceSettled(this.settledTo()));
+  protected readonly periods = computed(() => [
+    ...(this.sinceLast() ? [{id: 'sinceSettled' as const, label: 'ACCOUNTING_SINCE_SETTLED'}] : []),
+    {id: 'thisMonth' as const, label: 'ACCOUNTING_THIS_MONTH'},
+    {id: 'lastMonth' as const, label: 'ACCOUNTING_LAST_MONTH'},
+    {id: 'last30' as const, label: 'ACCOUNTING_LAST_30'},
+    {id: 'thisYear' as const, label: 'ACCOUNTING_THIS_YEAR'},
+  ]);
   // A named period, or 'custom' for the dates in the range picker.
-  protected readonly period = signal<Period | 'custom'>('last30');
+  protected readonly period = signal<Period | 'sinceSettled' | 'custom'>('last30');
   protected readonly from = signal(periodRange('last30').from);
   protected readonly to = signal(periodRange('last30').to);
   protected readonly show = signal<'units' | 'kr'>('units');
@@ -121,12 +126,12 @@ export class AccountingComponent {
     }
   }
 
-  protected choose(period: Period | 'custom') {
+  protected choose(period: Period | 'sinceSettled' | 'custom') {
     this.period.set(period);
-    if (period !== 'custom') {
-      const {from, to} = periodRange(period);
-      this.from.set(from);
-      this.to.set(to);
+    const range = period === 'custom' ? null : period === 'sinceSettled' ? this.sinceLast() : periodRange(period);
+    if (range) {
+      this.from.set(range.from);
+      this.to.set(range.to);
     }
   }
 
@@ -153,13 +158,16 @@ export class AccountingComponent {
   }
 
   // Exports what is shown: counts or kroner per product, residents matching the search.
-  private sheet() {
+  private sheet(show = this.show()) {
     const t = (k: string) => this.i18n.t(k);
     const a = this.accounts();
-    // The rows shown, in the order they are shown.
-    const rows = this.table.sort ? this.table.sortData([...this.shownRows()], this.table.sort) : this.shownRows();
-    return toTable({...a, rows}, this.show(),
+    return toTable({...a, rows: this.rowsShown()}, show,
       {name: t('NAME'), room: t('ROOM'), total: t('ACCOUNTING_TOTAL_KR'), sum: t('ACCOUNTING_SUM')});
+  }
+
+  // The rows shown, in the order they are shown.
+  private rowsShown() {
+    return this.table.sort ? this.table.sortData([...this.shownRows()], this.table.sort) : this.shownRows();
   }
 
   private fileName(ext: string) {
@@ -174,19 +182,51 @@ export class AccountingComponent {
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
 
+  // Excel: the residents in kroner and in units, the products with their margin, every day's
+  // purchases, and (for an ended period) who has paid. All for the residents shown.
   protected async exportXlsx() {
     this.usage.act('accounting-xlsx');
-    const {header, rows, footer} = this.sheet();
-    const bold = (value: string | number | null) => ({value: value ?? '', fontWeight: 'bold' as const});
-    const data: SheetData = [header.map(bold), ...rows, footer.map(bold)];
+    const t = (k: string) => this.i18n.t(k);
     try {
+      const rows = this.rowsShown();
+      const retail = await this.accounting.retailPrices().catch(() => new Map<string, number>());
+      const sheets: [string, Table][] = [
+        [t('ACCOUNTING_SHEET_KR'), this.sheet('kr')],
+        [t('ACCOUNTING_SHEET_UNITS'), this.sheet('units')],
+        [t('ACCOUNTING_SHEET_PRODUCTS'), productTable(rows, this.accounts().products, retail, t)],
+        [t('ACCOUNTING_SHEET_DAYS'), dayTable(this.purchases(), rows, t)],
+        ...(this.ended() ? [[t('ACCOUNTING_SHEET_PAYMENTS'), paymentTable(rows, this.settlement()?.paid, t)] as [string, Table]] : []),
+      ];
       // Loaded on first use; only the treasurer ever needs it.
       const {default: writeXlsxFile} = await import('write-excel-file/browser');
-      await writeXlsxFile(data).toFile(this.fileName('xlsx'));
+      await writeXlsxFile(sheets.map(([name, table]) => xlsxSheet(name, table))).toFile(this.fileName('xlsx'));
     } catch (e) {
       this.notify.error(e);
     }
   }
+}
+
+// One sheet: a bold header and totals row, kroner with two decimals, dates as dates.
+function xlsxSheet(name: string, table: Table): Sheet<Blob> {
+  const cell = (value: TableCell, column: number, bold = false): Cell => {
+    if (value === null) {
+      return bold ? {value: '', fontWeight: 'bold'} : null;
+    }
+    const style = bold ? {fontWeight: 'bold' as const} : {};
+    if (value instanceof Date) {
+      return {value, type: Date, format: 'dd.mm.yyyy', ...style};
+    }
+    if (typeof value === 'number') {
+      return {value, type: Number, ...(table.kr?.[column] ? {format: '#,##0.00'} : {}), ...style};
+    }
+    return {value, ...style};
+  };
+  return {
+    sheet: name.slice(0, 31),
+    stickyRowsCount: 1,
+    columns: table.header.map((h, i) => ({width: i === 0 ? 22 : Math.min(30, Math.max(10, h.length + 2))})),
+    data: [table.header.map(h => cell(h, 0, true)), ...table.rows.map(r => r.map((v, i) => cell(v, i))), table.footer.map((v, i) => cell(v, i, true))],
+  };
 }
 
 function isoDate(d: Date): string {
