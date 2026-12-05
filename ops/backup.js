@@ -5,8 +5,9 @@
 //                  [--ceiling 35000] [--keep-days 365] [--chunk 500]
 //                  [--before-reset MINUTES]  (only run if the quota day ends within MINUTES)
 //
-// The backups are for invoicing, which looks back a quarter or so, so only the last --keep-days
-// of purchases are kept. Every run:
+// Purchases are kept for --keep-days, or all of them with --keep-days 0: "Hent jeres data"
+// (exports.js) builds a kitchen's whole history from here. Making the window longer starts the
+// backfill again from the oldest purchase kept. Every run:
 //   1. Snapshots the small collections (kitchen docs, users, products) into snapshots/<date>/,
 //      and Kollegiet (posts, events, kudos, battles, polls, profiles, standings, proposals and
 //      their subcollections) into kollegiet/, only what can still have changed since the last
@@ -40,8 +41,9 @@ const { projectId, db, accessToken } = init(args.project);
 const OUT = path.resolve(args.out || path.join(os.homedir(), 'kollegianeren-backups', projectId));
 const MAX_READS = +(args['max-reads'] || 8000);
 const BACKFILL_READS = +(args['backfill-reads'] || 5000);
-const KEEP_DAYS = +(args['keep-days'] || 365);
-const cutoff = Timestamp.fromMillis(Date.now() - KEEP_DAYS * 864e5);
+// 0 keeps every purchase.
+const KEEP_DAYS = args['keep-days'] === undefined ? 365 : +args['keep-days'];
+const cutoff = KEEP_DAYS ? Timestamp.fromMillis(Date.now() - KEEP_DAYS * 864e5) : new Timestamp(0, 0);
 const CEILING = +(args.ceiling || 35000);
 const CHUNK = +(args.chunk || 500);
 const KEEP_SNAPSHOTS = +(args['keep-snapshots'] || 30);
@@ -227,13 +229,50 @@ async function takenBack(ref, st) {
   st.removedThrough = { s: last.seconds, n: last.nanoseconds };
 }
 
+// A longer window than last run (or all, 0): the backfill goes on from the oldest purchase still in
+// the files. Its old cursor is no good, as pruning has dropped what lay between it and the old window.
+function widenWindow(state) {
+  const before = state.keepDays ?? 365;
+  state.keepDays = KEEP_DAYS;
+  if (before === 0 || (KEEP_DAYS !== 0 && KEEP_DAYS <= before)) return;
+  const oldest = oldestStored(OUT);
+  for (const [kid, st] of Object.entries(state.kitchens)) {
+    if (!st.backfillDone) continue;
+    st.backfillDone = false;
+    // Nothing kept (no purchases in the old window): from the newest purchase down.
+    if (oldest[kid]) st.oldest = oldest[kid];
+    else delete st.oldest;
+  }
+  log(`window now ${KEEP_DAYS ? KEEP_DAYS + ' days' : 'everything'} (was ${before ? before + ' days' : 'everything'}): backfilling further back`);
+}
+
+// Per kitchen, the oldest backed-up purchase as a backfill cursor (timestamp, then id, as backfillChunk sorts).
+function oldestStored(out) {
+  const root = path.join(out, 'purchases');
+  const oldest = {};
+  if (!fs.existsSync(root)) return oldest;
+  for (const kid of fs.readdirSync(root)) {
+    for (const name of fs.readdirSync(path.join(root, kid))) {
+      for (const l of zlib.gunzipSync(fs.readFileSync(path.join(root, kid, name))).toString().split('\n').filter(Boolean)) {
+        const r = JSON.parse(l);
+        const t = r.data.timestamp;
+        if (t?.__t !== 'ts') continue;
+        const c = { s: t.s, n: t.n || 0, id: r.path.split('/').pop() };
+        const o = oldest[kid];
+        if (!o || c.s < o.s || (c.s === o.s && (c.n < o.n || (c.n === o.n && c.id < o.id)))) oldest[kid] = c;
+      }
+    }
+  }
+  return oldest;
+}
+
 // Compares the purchases inside the window (right after pruning, that is all of st.stored).
 async function reconcile(ref, st) {
   const agg = await ref.collection('purchases').where('timestamp', '>=', cutoff).count().get();
   const live = agg.data().count;
   reads += Math.max(1, Math.ceil(live / 1000)); // count() costs a read per 1000 index entries
   st.lastCount = { at: new Date().toISOString(), live, stored: st.stored };
-  if (live !== st.stored) log(`WARN ${ref.id}: live ${live} purchases in the last ${KEEP_DAYS} days, backed up ${st.stored} (deletes since backup)`);
+  if (live !== st.stored) log(`WARN ${ref.id}: live ${live} purchases ${KEEP_DAYS ? `in the last ${KEEP_DAYS} days` : 'in all'}, backed up ${st.stored} (deletes since backup)`);
 }
 
 (async () => {
@@ -257,6 +296,7 @@ async function reconcile(ref, st) {
   saveState(state);
 
   for (const ref of kitchenRefs) state.kitchens[ref.id] ||= { stored: 0, backfillDone: false };
+  widenWindow(state);
   saveState(state);
 
   for (const ref of kitchenRefs) {

@@ -21,7 +21,7 @@ const { summariseAccounts, nextDay, before } = require('./lib/accounts-summary')
 const { archive } = require('./lib/kollegiet-archive');
 
 const SUMMARY_DAYS = 92;
-// The backup keeps a year of purchases (backup.js --keep-days).
+// Regnskab's months go back a year, though the backup may keep more (backup.js --keep-days).
 const KEEP_DAYS = 365;
 // Firestore's limit is 1 MiB a document; a bigger month is left to the app's full read.
 const MAX_DOC = 900e3;

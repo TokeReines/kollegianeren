@@ -26,6 +26,7 @@ export const USAGE_ACTIONS = [
   'product-add', 'product-edit', 'product-delete', 'product-sales', 'stock', 'resident-add', 'resident-edit', 'resident-delete',
   'move-out', 'move-in', 'anonymise', 'resident-link', 'invite', 'invite-revoke', 'member-remove', 'kitchen-rename',
   'accounting-csv', 'accounting-xlsx', 'accounting-paid', 'accounting-message', 'export-json', 'export-csv',
+  'export-request', 'export-download',
 ] as const;
 
 export type UsagePage = typeof USAGE_PAGES[number];

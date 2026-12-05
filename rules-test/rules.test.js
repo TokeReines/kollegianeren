@@ -334,6 +334,32 @@ test('treasurer role: manages products, cannot remove members', async () => {
   await assertSucceeds(getDocs(collection(db, 'kitchens', A, 'members')));
   await assertFails(deleteDoc(doc(db, 'kitchens', A, 'members', 'tab')));
 });
+// Hent jeres data (ExportService): a manager queues a request; ops/exports.js writes the zip and the status.
+test('exports: managers ask and download; tablets, other kitchens and clients writing results cannot', async () => {
+  const ask = (db, kid, extra = {}) => addDoc(collection(db, 'kitchens', kid, 'exports'), { status: 'queued', requestedBy: extra.as ?? kid, requestedAt: serverTimestamp(), ...extra.data });
+  const owner = asKitchen(A);
+  const ref = await assertSucceeds(ask(owner, A));
+  await assertSucceeds(getDocs(query(collection(owner, 'kitchens', A, 'exports'), orderBy('requestedAt', 'desc'), limit(10))));
+  await assertFails(ask(owner, A, { data: { status: 'ready' } }));
+  await assertFails(ask(owner, A, { as: 'someoneElse' }));
+  await assertFails(ask(owner, A, { data: { file: { name: 'x.zip', size: 1, parts: 1 } } }));
+  await assertFails(ask(owner, B));
+  await assertFails(updateDoc(doc(owner, 'kitchens', A, 'exports', ref.id), { status: 'ready' }));
+  await assertFails(deleteDoc(doc(owner, 'kitchens', A, 'exports', ref.id)));
+  await assertFails(setDoc(doc(owner, 'kitchens', A, 'exports', ref.id, 'parts', '0'), { data: 'x' }));
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'kitchens', A, 'exports', ref.id, 'parts', '0'), { data: 'zip' }));
+  await assertSucceeds(getDoc(doc(owner, 'kitchens', A, 'exports', ref.id, 'parts', '0')));
+  await assertFails(getDoc(doc(asKitchen(B), 'kitchens', A, 'exports', ref.id, 'parts', '0')));
+  await assertFails(getDocs(collection(asKitchen(B), 'kitchens', A, 'exports')));
+  await seedInvite('t2', { ...unused(), role: 'treasurer' }); await redeem('tre', 't2', A, 'treasurer');
+  await assertSucceeds(ask(asKitchen('tre'), A, { as: 'tre' }));
+  await seedInvite('t1', unused()); await redeem('tab', 't1', A, 'tablet');
+  const tab = asKitchen('tab');
+  await assertFails(ask(tab, A, { as: 'tab' }));
+  await assertFails(getDocs(collection(tab, 'kitchens', A, 'exports')));
+  await assertFails(getDoc(doc(tab, 'kitchens', A, 'exports', ref.id, 'parts', '0')));
+  await assertFails(getDocs(collectionGroup(owner, 'exports')));
+});
 test('removing a member cannot be undone by replaying the old invite', async () => {
   await seedInvite('t1', unused()); await redeem('tab', 't1', A, 'tablet');
   const owner = asKitchen(A);
