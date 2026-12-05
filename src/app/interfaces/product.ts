@@ -67,10 +67,30 @@ export function byName(a: {name: string}, b: {name: string}): number {
 }
 
 // A product name as saved: no stray spaces, and every word that is all small letters starts with a
-// capital ("grøn tuborg" → "Grøn Tuborg"). Words with a capital or a digit are left as typed
-// ("JULIUS", "Mate 0,5L", "IPA"), so a deliberate spelling stays. Regnskab puts names that differ
-// only in capitals in one column anyway (accounting.ts, productKey).
+// capital ("grøn tuborg" → "Grøn Tuborg", "frem/hancock" → "Frem/Hancock"). Words with a capital or a
+// digit are left as typed ("JULIUS", "Mate 0,5L"), so a deliberate spelling stays, and so are small
+// words after the first ("Faxe eller Free", "Lemonade inkl pant"), units ("0,5 l") and anything in
+// brackets ("Monster (all colors)"). Regnskab puts names that differ only in capitals in one column
+// anyway (accounting.ts, productKey).
+const SMALL_WORDS = new Set(['og', 'eller', 'el', 'el.', 'med', 'uden', 'inkl', 'inkl.', 'ink', 'fra', 'på', 'm', 'm.', 'm/', 'i',
+  'til', 'af', 'for', 'et', 'en', 'pant', 'aka', 'minus', 'with', 'and', 'without', 'or', 'of', 'the', 'l', 'cl', 'ml']);
+const CAPITALS = new Set(['ipa', 'apa', 'neipa']);
+const small = /^[^\p{L}\d]*\p{Ll}[\p{Ll}\p{P}]*$/u;
+
 export function tidyProductName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').split(' ')
-    .map(w => /^[^\p{L}\d]*\p{Ll}[\p{Ll}\p{P}]*$/u.test(w) ? w.replace(/\p{Ll}/u, c => c.toLocaleUpperCase('da')) : w).join(' ');
+  let bracket = 0;
+  return name.trim().replace(/\s+/g, ' ').split(' ').map((w, i) => {
+    const inBracket = bracket > 0 || w.startsWith('(');
+    bracket += (w.match(/\(/g)?.length ?? 0) - (w.match(/\)/g)?.length ?? 0);
+    if (inBracket || !small.test(w) || (i > 0 && SMALL_WORDS.has(w))) {
+      return w;
+    }
+    return w.split('/').map(part => {
+      const core = part.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+      if (CAPITALS.has(core)) {
+        return part.replace(core, core.toLocaleUpperCase('da'));
+      }
+      return i > 0 && SMALL_WORDS.has(part) ? part : part.replace(/\p{Ll}/u, c => c.toLocaleUpperCase('da'));
+    }).join('/');
+  }).join(' ');
 }
