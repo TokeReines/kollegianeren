@@ -21,7 +21,7 @@ const { summariseAccounts, nextDay, before } = require('./lib/accounts-summary')
 const { archive } = require('./lib/kollegiet-archive');
 
 const SUMMARY_DAYS = 92;
-// The backup keeps a year of purchases (backup.js --keep-days).
+// Regnskab's months go back a year, though the backup may keep more (backup.js --keep-days).
 const KEEP_DAYS = 365;
 // Firestore's limit is 1 MiB a document; a bigger month is left to the app's full read.
 const MAX_DOC = 900e3;
@@ -51,6 +51,8 @@ function summarise(purchases, sinceDay) {
     if (!through || before(through, ts) < 0) through = ts;
     const { day, hour } = local(msOf(ts));
     if (day < sinceDay) continue;
+    // A split food club bill (productId madklub-…) is not a sale: Statistik leaves it out.
+    if (String(p.productId || '').startsWith('madklub-')) continue;
     const price = Number(p.price) || 0, amount = Number(p.amount) || 0;
     const d = days[day] || (days[day] = { kr: 0, n: 0, u: 0, p: {}, h: {}, b: [] });
     d.kr += price;

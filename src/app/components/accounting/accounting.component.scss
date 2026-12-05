@@ -8,6 +8,17 @@
   align-items: center;
   gap: 12px 16px;
   margin-bottom: 16px;
+
+  // Five periods do not fit a phone: the row scrolls sideways instead of being cut off.
+  mat-button-toggle-group {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  mat-button-toggle {
+    flex: none;
+  }
 }
 
 .range {
@@ -60,6 +71,12 @@
 
 .mobilepay {
   width: 150px;
+}
+
+.tile.note {
+  display: flex;
+  align-items: center;
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .tile .of {

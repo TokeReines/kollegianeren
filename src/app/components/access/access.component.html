@@ -110,24 +110,60 @@
       }
     </mat-card>
 
-    <!-- The kitchen's own data as files, whenever it wants (docs: the About page promises it). -->
+    <!-- The kitchen's own data as files, whenever it wants (docs: the About page promises it). Made on
+         tokeserver from the backup (ops/exports.js), so it costs the kitchens almost none of the free reads. -->
     <mat-card>
       <mat-card-title>{{ "ACCESS_EXPORT" | translate }}</mat-card-title>
       <p class="muted">{{ "ACCESS_EXPORT_HINT" | translate }}</p>
-      <div class="row export">
-        <mat-form-field subscriptSizing="dynamic">
-          <mat-label>{{ "ACCESS_EXPORT_PERIOD" | translate }}</mat-label>
-          <mat-select [(ngModel)]="exportMonths">
-            <mat-option [value]="3">{{ "ACCESS_EXPORT_3" | translate }}</mat-option>
-            <mat-option [value]="12">{{ "ACCESS_EXPORT_12" | translate }}</mat-option>
-            <mat-option [value]="null">{{ "ACCESS_EXPORT_ALL" | translate }}</mat-option>
-          </mat-select>
-        </mat-form-field>
-        <button mat-flat-button [disabled]="exporting()" (click)="export('json')"><mat-icon>download</mat-icon> {{ "ACCESS_EXPORT_JSON" | translate }}</button>
-        <button mat-stroked-button [disabled]="exporting()" (click)="export('csv')"><mat-icon>table_view</mat-icon> {{ "ACCESS_EXPORT_CSV" | translate }}</button>
+      <div class="row">
+        <button mat-flat-button [disabled]="asking() || exportWaiting()" (click)="requestExport()">
+          <mat-icon>inventory_2</mat-icon> {{ "ACCESS_EXPORT_REQUEST" | translate }}
+        </button>
       </div>
-      @if (exportStatus()) {
-        <p class="muted">{{ exportStatus() }}</p>
+      @if (exports().length) {
+        <h3 class="exports-title">{{ "ACCESS_EXPORT_EARLIER" | translate }}</h3>
+        <ul class="exports">
+          @for (e of exports(); track e.id) {
+            <li>
+              <div class="grow">
+                <div>
+                  <strong>{{ e.requestedAt?.toDate() | date:'d. MMM y, HH:mm' }}</strong>
+                  <span class="status" [class]="e.status">{{ ("ACCESS_EXPORT_" + e.status.toUpperCase()) | translate }}</span>
+                </div>
+                @switch (e.status) {
+                  @case ('ready') {
+                    <div class="muted">
+                      {{ e.counts?.purchases }} {{ "ACCESS_EXPORT_PURCHASES" | translate }}
+                      @if (e.purchasesFrom) {
+                        {{ "ACCESS_EXPORT_FROM" | translate }} {{ e.purchasesFrom | date:'d. MMM y' }} {{ "ACCESS_EXPORT_TO" | translate }} {{ e.purchasesTo | date:'d. MMM y' }}
+                      }
+                      · {{ e.counts?.residents }} {{ "ACCESS_EXPORT_RESIDENTS" | translate }} · {{ e.counts?.products }} {{ "ACCESS_EXPORT_PRODUCTS" | translate }} · {{ kb(e) }} KB
+                    </div>
+                    @if (e.complete === false) {
+                      <div class="muted">{{ "ACCESS_EXPORT_PARTIAL" | translate }}</div>
+                    }
+                    @if (e.requestedByEmail) {
+                      <div class="muted">{{ "ACCESS_EXPORT_BY" | translate }} {{ e.requestedByEmail }}</div>
+                    }
+                  }
+                  @case ('failed') {
+                    <div class="muted">{{ "ACCESS_EXPORT_FAILED_HINT" | translate }}</div>
+                  }
+                  @default {
+                    <div class="muted">{{ (late(e) ? "ACCESS_EXPORT_LATE" : "ACCESS_EXPORT_WAIT") | translate }}</div>
+                  }
+                }
+              </div>
+              @if (e.status === 'ready') {
+                <button mat-stroked-button [disabled]="downloading() === e.id" (click)="downloadExport(e)">
+                  <mat-icon>download</mat-icon> {{ "ACCESS_EXPORT_DOWNLOAD" | translate }}
+                </button>
+              } @else if (e.status !== 'failed') {
+                <mat-spinner diameter="24" />
+              }
+            </li>
+          }
+        </ul>
       }
     </mat-card>
 
