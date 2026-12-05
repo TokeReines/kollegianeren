@@ -21,8 +21,30 @@ export interface Accounts {
   sums: {units: Record<string, number>, kr: Record<string, number>, total: number, allUnits: number, purchases: number};
 }
 
-// A purchase, or several of one product by one resident added up (`n` purchases, from the summary).
-export type Bought = Pick<Purchase, 'userId' | 'userName' | 'userRoom' | 'productName' | 'amount' | 'price'> & {n?: number};
+// A purchase, or several of one product by one resident on one day added up (`n` purchases, from
+// the summary, with its `day`). A purchase read live has its timestamp instead.
+export type Bought = Pick<Purchase, 'userId' | 'userName' | 'userRoom' | 'productName' | 'amount' | 'price'>
+  & {n?: number, day?: string, timestamp?: Timestamp | null};
+
+// The Danish day ("2026-10-01") a line belongs to; '' when it cannot be told.
+export function dayOf(p: Bought): string {
+  return p.day ?? (p.timestamp ? dayName(p.timestamp.toDate()) : '');
+}
+
+// Product names that differ only in capitals or spaces ("Grøn Tuborg", "Grøn tuborg ") are one product.
+export const productKey = (name: string) => String(name ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('da');
+
+// Per product key, the spelling to show: the one used last.
+export function productLabels(purchases: Bought[]): Map<string, string> {
+  const labels = new Map<string, {name: string, day: string}>();
+  for (const p of purchases) {
+    const key = productKey(p.productName), day = dayOf(p), seen = labels.get(key);
+    if (!seen || day >= seen.day) {
+      labels.set(key, {name: String(p.productName ?? '').trim().replace(/\s+/g, ' '), day});
+    }
+  }
+  return new Map([...labels].map(([k, v]) => [k, v.name]));
+}
 
 // To the øre, half up. Prices that are not whole øre (85 kr. a crate of 24) can make a sum land
 // exactly on half an øre, and adding in another order puts it a hair either side of it: the
@@ -31,25 +53,34 @@ const round = (n: number) => Math.round(n * 100 + 1e-4) / 100;
 
 // Who bought how much of what: one row per resident, one column per product, and a total.
 export function accounts(purchases: Bought[]): Accounts {
-  const byUser = new Map<string, AccountRow>();
+  const byUser = new Map<string, AccountRow & {at: string}>();
+  const labels = productLabels(purchases);
   const products = new Set<string>();
   const sums: Accounts['sums'] = {units: {}, kr: {}, total: 0, allUnits: 0, purchases: 0};
   for (const p of purchases) {
     sums.purchases += p.n ?? 1;
-    const row = byUser.get(p.userId) ?? {userId: p.userId, name: p.userName, room: p.userRoom == null ? '' : String(p.userRoom), total: 0, units: {}, kr: {}};
+    const day = dayOf(p), name = labels.get(productKey(p.productName)) ?? p.productName;
+    const row = byUser.get(p.userId) ?? {userId: p.userId, name: p.userName, room: '', total: 0, units: {}, kr: {}, at: day};
+    // A resident who changed name or room shows as they were last.
+    if (!byUser.has(p.userId) || day >= row.at) {
+      row.name = p.userName;
+      row.room = p.userRoom == null ? '' : String(p.userRoom);
+      row.at = day;
+    }
     const amount = Number(p.amount) || 0, price = Number(p.price) || 0;
-    row.units[p.productName] = (row.units[p.productName] ?? 0) + amount;
-    row.kr[p.productName] = (row.kr[p.productName] ?? 0) + price;
+    row.units[name] = (row.units[name] ?? 0) + amount;
+    row.kr[name] = (row.kr[name] ?? 0) + price;
     row.total += price;
-    sums.units[p.productName] = (sums.units[p.productName] ?? 0) + amount;
-    sums.kr[p.productName] = (sums.kr[p.productName] ?? 0) + price;
+    sums.units[name] = (sums.units[name] ?? 0) + amount;
+    sums.kr[name] = (sums.kr[name] ?? 0) + price;
     sums.total += price;
     sums.allUnits += amount;
     byUser.set(p.userId, row);
-    products.add(p.productName);
+    products.add(name);
   }
-  const rows = [...byUser.values()].map(r => ({
-    ...r, total: round(r.total), kr: Object.fromEntries(Object.entries(r.kr).map(([k, v]) => [k, round(v)])),
+  const rows: AccountRow[] = [...byUser.values()].map(r => ({
+    userId: r.userId, name: r.name, room: r.room, total: round(r.total), units: r.units,
+    kr: Object.fromEntries(Object.entries(r.kr).map(([k, v]) => [k, round(v)])),
   }));
   sums.total = round(sums.total);
   sums.kr = Object.fromEntries(Object.entries(sums.kr).map(([k, v]) => [k, round(v)]));
@@ -87,7 +118,8 @@ export function monthsOf(from: Date, to: Date): string[] {
 }
 
 // The period from the summary's days, less what was taken back since the summary was made, plus
-// the purchases after `through`: the same accounts as from every purchase in the period.
+// the purchases after `through`: the same accounts as from every purchase in the period. One line
+// per resident, product and day, so the export can list the days.
 // Timestamps compare by valueOf(), which keeps Firestore's microseconds.
 export function fromSummary(months: AccountsMonth[], from: Date, to: Date, after: Bought[], removed: Removed[]): Bought[] {
   const first = dayName(from), last = dayName(to);
@@ -100,8 +132,8 @@ export function fromSummary(months: AccountsMonth[], from: Date, to: Date, after
       }
       for (const [userId, u] of Object.entries(m.days[day])) {
         for (const [productName, [units, kr, n]] of Object.entries(u.p)) {
-          const key = `${userId}\n${productName}`;
-          const line = lines.get(key) ?? {userId, userName: u.n ?? '', userRoom: u.r, productName, amount: 0, price: 0, n: 0};
+          const key = `${userId}\n${productName}\n${day}`;
+          const line = lines.get(key) ?? {userId, userName: u.n ?? '', userRoom: u.r, productName, amount: 0, price: 0, n: 0, day};
           line.amount += units;
           line.price += kr;
           line.n += n;
@@ -115,7 +147,9 @@ export function fromSummary(months: AccountsMonth[], from: Date, to: Date, after
     if (r.timestamp.valueOf() > through.valueOf() || r.removedAt.valueOf() <= removedThrough.valueOf() || day < first || day > last) {
       continue;
     }
-    const line = lines.get(`${r.userId}\n${r.productName}`);
+    // The line of that day; failing that (a day told apart differently), any of that resident and product.
+    const line = lines.get(`${r.userId}\n${r.productName}\n${day}`)
+      ?? [...lines.values()].find(l => l.userId === r.userId && l.productName === r.productName && l.n > 0);
     if (line) {
       line.amount -= Number(r.amount) || 0;
       line.price -= Number(r.price) || 0;
@@ -131,6 +165,21 @@ export interface Settlement {
   from: string;
   to: string;
   paid?: Record<string, {kr: number, at: Timestamp | null}>;
+}
+
+// The end of the newest period with at least one resident marked paid, or null.
+export function lastSettled(settlements: Settlement[]): string | null {
+  return settlements.filter(s => Object.keys(s.paid ?? {}).length).map(s => s.to).sort().at(-1) ?? null;
+}
+
+// From the day after the last settled period to today; null when that period has not ended yet.
+export function sinceSettled(settledTo: string | null, now = new Date()): {from: Date, to: Date} | null {
+  if (!settledTo) {
+    return null;
+  }
+  const [y, m, d] = settledTo.split('-').map(Number);
+  const from = new Date(y, m - 1, d + 1), to = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return from <= to ? {from, to} : null;
 }
 
 export function settlementId(from: Date, to: Date): string {
@@ -166,10 +215,14 @@ export function periodRange(period: Period, now = new Date()): {from: Date, to: 
   }
 }
 
+export type TableCell = string | number | Date | null;
+
 export interface Table {
   header: string[];
-  rows: (string | number | null)[][];
-  footer: (string | number | null)[];
+  rows: TableCell[][];
+  footer: TableCell[];
+  // Which columns are kroner (two decimals in Excel).
+  kr?: boolean[];
 }
 
 // The sums of the rows shown (after a search or "Mangler at betale"), for the totals row.
@@ -207,17 +260,94 @@ export function toTable(a: Accounts, show: 'units' | 'kr', labels: {name: string
     header: [labels.name, labels.room, ...a.products, labels.total],
     rows: a.rows.map(r => [r.name, r.room, ...a.products.map(p => cell(show === 'units' ? r.units : r.kr, p)), r.total]),
     footer: [labels.sum, '', ...a.products.map(p => cell(show === 'units' ? sums.units : sums.kr, p)), sums.total],
+    kr: [false, false, ...a.products.map(() => show === 'kr'), true],
   };
 }
 
 // CSV the way Danish Excel opens it: semicolons, decimal commas, UTF-8 with a byte order mark.
 export function toCsv(t: Table): string {
-  const field = (v: string | number | null) => {
+  const field = (v: TableCell) => {
     if (v === null) {
       return '';
+    }
+    if (v instanceof Date) {
+      return `${v.getUTCDate()}.${v.getUTCMonth() + 1}.${v.getUTCFullYear()}`;
     }
     const s = typeof v === 'number' ? String(v).replace('.', ',') : v;
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return '﻿' + [t.header, ...t.rows, t.footer].map(row => row.map(field).join(';')).join('\r\n') + '\r\n';
+}
+
+// The Excel file's other sheets. `t` gives the column names; the rows are the residents shown.
+// Dates in tables are calendar days at midnight UTC: Excel has no time zones, and the file writer
+// reads a date as UTC, so a local midnight would show as the day before.
+export function calendarDay(d: Date): Date {
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+}
+
+// What each product sold for in the period, what it cost at today's purchase price, and the margin.
+// `retail` is the purchase price per unit by product key (productKey), where the product has one.
+export function productTable(rows: AccountRow[], products: string[], retail: Map<string, number>, t: (key: string) => string): Table {
+  const sums = sumRows(rows);
+  const lines = products.filter(p => sums.units[p] || sums.kr[p]).map(p => {
+    const each = retail.get(productKey(p)) ?? null, units = sums.units[p] ?? 0, kr = sums.kr[p] ?? 0;
+    const cost = each === null ? null : round(each * units);
+    return [p, units, kr, each, cost, cost === null ? null : round(kr - cost)] as TableCell[];
+  });
+  const total = (i: number) => lines.some(l => l[i] !== null) ? round(lines.reduce((s, l) => s + (Number(l[i]) || 0), 0)) : null;
+  return {
+    header: [t('ACCOUNTING_COL_PRODUCT'), t('ACCOUNTING_COL_UNITS'), t('ACCOUNTING_COL_REVENUE'), t('ACCOUNTING_COL_RETAIL_EACH'),
+      t('ACCOUNTING_COL_RETAIL'), t('ACCOUNTING_COL_MARGIN')],
+    rows: lines,
+    footer: [t('ACCOUNTING_SUM'), lines.reduce((s, l) => s + Number(l[1]), 0), total(2), null, total(4), total(5)],
+    kr: [false, false, true, true, true, true],
+  };
+}
+
+// Every day's purchases per resident and product, with the residents as they are named now.
+export function dayTable(purchases: Bought[], rows: AccountRow[], t: (key: string) => string): Table {
+  const who = new Map(rows.map(r => [r.userId, r]));
+  const labels = productLabels(purchases);
+  const lines = new Map<string, {day: string, row: AccountRow, product: string, units: number, kr: number}>();
+  for (const p of purchases) {
+    const row = who.get(p.userId);
+    if (!row) {
+      continue;
+    }
+    const day = dayOf(p), product = labels.get(productKey(p.productName)) ?? p.productName;
+    const key = `${day}\n${p.userId}\n${product}`;
+    const line = lines.get(key) ?? {day, row, product, units: 0, kr: 0};
+    line.units += Number(p.amount) || 0;
+    line.kr += Number(p.price) || 0;
+    lines.set(key, line);
+  }
+  const sorted = [...lines.values()].filter(l => l.units || l.kr).sort((a, b) => a.day.localeCompare(b.day)
+    || a.row.room.localeCompare(b.row.room, 'da', {numeric: true}) || a.row.name.localeCompare(b.row.name, 'da') || a.product.localeCompare(b.product, 'da'));
+  const date = (day: string) => {
+    const [y, m, d] = day.split('-').map(Number);
+    return day ? new Date(Date.UTC(y, m - 1, d)) : null;
+  };
+  return {
+    header: [t('ACCOUNTING_COL_DATE'), t('NAME'), t('ROOM'), t('ACCOUNTING_COL_PRODUCT'), t('ACCOUNTING_COL_UNITS'), t('ACCOUNTING_COL_AMOUNT')],
+    rows: sorted.map(l => [date(l.day), l.row.name, l.row.room, l.product, l.units, round(l.kr)]),
+    footer: [t('ACCOUNTING_SUM'), '', '', '', sorted.reduce((s, l) => s + l.units, 0), round(sorted.reduce((s, l) => s + l.kr, 0))],
+    kr: [false, false, false, false, false, true],
+  };
+}
+
+// Who has paid for the period and what is still missing; residents with nothing to settle are left out.
+export function paymentTable(rows: AccountRow[], paid: Settlement['paid'], t: (key: string) => string): Table {
+  const owing = rows.filter(r => r.total !== 0);
+  const lines = owing.map(r => {
+    const p = paid?.[r.userId];
+    return [r.name, r.room, r.total, p ? p.kr : null, p?.at ? calendarDay(p.at.toDate()) : null, p ? round(r.total - p.kr) : r.total] as TableCell[];
+  });
+  const sum = (i: number) => round(lines.reduce((s, l) => s + (Number(l[i]) || 0), 0));
+  return {
+    header: [t('NAME'), t('ROOM'), t('ACCOUNTING_TOTAL_KR'), t('ACCOUNTING_COL_PAID_KR'), t('ACCOUNTING_COL_PAID_AT'), t('ACCOUNTING_COL_OUTSTANDING')],
+    rows: lines,
+    footer: [t('ACCOUNTING_SUM'), '', sum(2), sum(3), null, sum(5)],
+    kr: [false, false, true, true, false, true],
+  };
 }

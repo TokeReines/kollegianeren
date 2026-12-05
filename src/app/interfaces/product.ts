@@ -65,3 +65,12 @@ export function margin(p: Product): number | null {
 export function byName(a: {name: string}, b: {name: string}): number {
   return a.name.localeCompare(b.name, 'da');
 }
+
+// A product name as saved: no stray spaces, and every word that is all small letters starts with a
+// capital ("grøn tuborg" → "Grøn Tuborg"). Words with a capital or a digit are left as typed
+// ("JULIUS", "Mate 0,5L", "IPA"), so a deliberate spelling stays. Regnskab puts names that differ
+// only in capitals in one column anyway (accounting.ts, productKey).
+export function tidyProductName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').split(' ')
+    .map(w => /^[^\p{L}\d]*\p{Ll}[\p{Ll}\p{P}]*$/u.test(w) ? w.replace(/\p{Ll}/u, c => c.toLocaleUpperCase('da')) : w).join(' ');
+}
