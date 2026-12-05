@@ -97,8 +97,21 @@ describe('product names as saved', () => {
     expect(tidyProductName('1664 blanc')).toBe('1664 Blanc');
     expect(tidyProductName('Mate 0,5L')).toBe('Mate 0,5L');
     expect(tidyProductName('JULIUS')).toBe('JULIUS');
-    expect(tidyProductName('Coca-cola (glass)')).toBe('Coca-cola (Glass)');
+    expect(tidyProductName('Coca-cola (glass)')).toBe('Coca-cola (glass)');
     expect(tidyProductName('øl')).toBe('Øl');
     expect(tidyProductName('To øl - 45 Days Organic Pilsner')).toBe('To Øl - 45 Days Organic Pilsner');
+  });
+
+  it('keeps small words, units and brackets small, IPA in capitals, and each side of a slash', () => {
+    expect(tidyProductName('Lemonade inkl pant')).toBe('Lemonade inkl pant');
+    expect(tidyProductName('Sparkling water with and without lemon')).toBe('Sparkling Water with and without Lemon');
+    expect(tidyProductName('Club Mate 0,5 l')).toBe('Club Mate 0,5 l');
+    expect(tidyProductName('Vin, rød (et glas)')).toBe('Vin, Rød (et glas)');
+    expect(tidyProductName('brewmaster ipa')).toBe('Brewmaster IPA');
+    expect(tidyProductName('ipa')).toBe('IPA');
+    expect(tidyProductName('frem/hancock hindbær')).toBe('Frem/Hancock Hindbær');
+    expect(tidyProductName('Peps med/uden Marx')).toBe('Peps med/uden Marx');
+    expect(tidyProductName('pant')).toBe('Pant');
+    expect(tidyProductName('Egekilde m/ hyldeblomst')).toBe('Egekilde m/ Hyldeblomst');
   });
 });
