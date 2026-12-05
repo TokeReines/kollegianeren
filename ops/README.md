@@ -11,15 +11,15 @@ Credentials: set `GOOGLE_APPLICATION_CREDENTIALS` to a service account key (cron
 
 ## Backup
 
-Prod is on the free Spark plan: 50k document reads per day, and when they run out the kitchens get errors until the quota resets at midnight US Pacific (09:00 Danish time). The backups are for invoicing, which looks back a quarter or so, so they keep **the last 12 months of purchases** and cost as little as possible:
+Prod is on the free Spark plan: 50k document reads per day, and when they run out the kitchens get errors until the quota resets at midnight US Pacific (09:00 Danish time). The backups keep **every purchase** (`--keep-days 0`): "Hent jeres data" builds a kitchen's whole history from them (`exports.js`, below). They cost as little as possible:
 
 ```bash
-node backup.js --project prod --max-reads 8000 --backfill-reads 5000 --keep-days 365
+node backup.js --project prod --max-reads 8000 --backfill-reads 5000 --keep-days 0
 ```
 
 - `--max-reads`: most reads this run may spend (default 8000).
-- `--backfill-reads`: of those, most spent on catching up on older purchases (default 5000). Only needed until the year is filled in; after that a night costs about 1.5k reads.
-- `--keep-days`: the window (default 365). Older purchases are never read, and dropped from the backup once they fall out of it.
+- `--backfill-reads`: of those, most spent on catching up on older purchases (default 5000). Only needed until the history is filled in; after that a night costs about 1.5k reads.
+- `--keep-days`: the window (default 365; 0 keeps everything). Older purchases are never read, and dropped from the backup once they fall out of it. A longer window than last run starts the backfill again from the oldest purchase kept.
 - `--ceiling`: stop when the project's reads for the quota day (from Cloud Monitoring, plus our own) would pass this. Only works with a personal login (see below).
 - Output (default `~/kollegianeren-backups/<project>`):
   - `snapshots/<date>/`: kitchen docs, `users`, `products` per kitchen (last 30 kept).
@@ -33,8 +33,17 @@ Do not run big backups by hand on top of cron: the quota is shared with the kitc
 **Cron.** Run just before the quota day ends, when the day's usage is known and the leftover reads would be lost anyway. The reset is 08:00 or 09:00 Danish time depending on DST, so cron fires at both and `--before-reset` skips the wrong one:
 
 ```cron
-40 7,8 * * * cd ~/kollegianeren/ops && node backup.js --project prod --before-reset 30 --max-reads 8000 --backfill-reads 5000 --ceiling 46000 >> ~/kollegianeren-backups/backup.log 2>&1
+40 7,8 * * * cd ~/kollegianeren/ops && node backup.js --project prod --before-reset 30 --max-reads 8000 --backfill-reads 5000 --keep-days 0 --ceiling 46000 >> ~/kollegianeren-backups/backup.log 2>&1
 ```
+
+## Hent jeres data (exports.js)
+
+Adgang's "Hent jeres data" only queues a request, `kitchens/{kid}/exports/{id}` with status `queued`. `exports.js` on tokeserver (cron `cron/tokeserver-exports.sh`, every 15 minutes) builds the kitchen's zip from the local backup: `koeb.csv`, `beboere.csv`, `varer.csv` (Danish Excel: semicolons, decimal commas) and `data.json` with everything. Only what came after the last backup is read live, with the residents, products and food club: a few hundred reads instead of one per purchase (Gl2's whole history is 18,000+). The zip goes into `exports/{id}/parts/{n}` (900 KB each; the free plan has no Cloud Storage), and the request gets status `ready` with counts, the purchases' first and last date, the size and who asked. Adgang lists the kitchen's exports and downloads a ready one for 1 or 2 reads. Only the newest 5 per kitchen are kept.
+
+- An idle run is 1 read (the query for waiting requests, a collection group index in `firestore.indexes.json`).
+- `complete` is true once the backup keeps everything (`--keep-days 0`) and has backfilled the kitchen; until then the zip has what the backup has, and Adgang says older purchases are missing.
+- The day's free reads used up: the request stays queued for the next run. Any other error: status `failed` with the message.
+- By hand, to look at one kitchen's zip without a request: `node exports.js --project prod --from ~/kollegianeren-backups/firebase-ehp --kitchen <id> --dry --out /tmp/x.zip`.
 
 ## Restore
 

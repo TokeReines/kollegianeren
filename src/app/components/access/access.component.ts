@@ -7,6 +7,7 @@ import {MatCardModule} from '@angular/material/card';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
+import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {MatSelectModule} from '@angular/material/select';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {RouterLink} from '@angular/router';
@@ -17,7 +18,7 @@ import {Notify} from '../../services/notify.service';
 import {TranslateService} from '../../services/translate.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {Confirm} from '../confirm-dialog/confirm-dialog.component';
-import {EXPORT_MAX_PURCHASES, ExportService, download, plain, purchasesCsv} from '../../services/export.service';
+import {ExportService, KitchenExport, download} from '../../services/export.service';
 import {UsageService} from '../../services/usage.service';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -36,7 +37,7 @@ const HANDOVER_ERRORS: Record<string, string> = {
 @Component({
   selector: 'app-access',
   imports: [RouterLink, DatePipe, LowerCasePipe, FormsModule, MatButtonModule, MatCardModule, MatFormFieldModule, MatIconModule, MatInputModule,
-    MatSelectModule, MatTooltipModule, TranslatePipe],
+    MatProgressSpinnerModule, MatSelectModule, MatTooltipModule, TranslatePipe],
   templateUrl: './access.component.html',
   styleUrl: './access.component.scss',
 })
@@ -125,36 +126,43 @@ export class AccessComponent {
     }
   }
 
-  // "Hent jeres data": everything as one file, or the purchases as a spreadsheet, for a period.
-  protected readonly exportMonths = signal<number | null>(12);
-  protected readonly exporting = signal(false);
-  protected readonly exportStatus = signal('');
+  // "Hent jeres data": asked for here, made on tokeserver from the backup within a quarter of an
+  // hour (ops/exports.js), and downloaded from the list when ready.
+  protected readonly exports = toSignal(this.exporter.list(), {initialValue: []});
+  protected readonly exportWaiting = computed(() => this.exports().some(e => e.status === 'queued' || e.status === 'working'));
+  protected readonly asking = signal(false);
+  protected readonly downloading = signal('');
 
-  protected async export(kind: 'json' | 'csv') {
-    this.usage.act(kind === 'csv' ? 'export-csv' : 'export-json');
-    this.exporting.set(true);
+  protected async requestExport() {
+    this.usage.act('export-request');
+    this.asking.set(true);
     try {
-      const months = this.exportMonths();
-      const n = await this.exporter.countPurchases(months);
-      if (n > EXPORT_MAX_PURCHASES) {
-        this.exportStatus.set(`${n} ${this.i18n.t('ACCESS_EXPORT_TOO_MANY')}`);
-        return;
-      }
-      this.exportStatus.set(`${this.i18n.t('ACCESS_EXPORT_FETCHING')} ${n} ${this.i18n.t('ACCESS_EXPORT_PURCHASES')}`);
-      const purchases = await this.exporter.purchases(months);
-      const name = `kollegianeren-${(this.kitchenId() || 'kitchen').slice(0, 12)}-${new Date().toISOString().slice(0, 10)}`;
-      if (kind === 'csv') {
-        download(`${name}-koeb.csv`, purchasesCsv(purchases), 'text/csv;charset=utf-8');
-      } else {
-        const all = {exportedAt: new Date().toISOString(), ...(await this.exporter.kitchen()), purchases};
-        download(`${name}.json`, JSON.stringify(plain(all), null, 2), 'application/json');
-      }
-      this.exportStatus.set(this.i18n.t('ACCESS_EXPORT_DONE'));
+      await this.exporter.request();
+    } catch (e) {
+      this.notify.error(e);
+    } finally {
+      this.asking.set(false);
+    }
+  }
+
+  protected async downloadExport(e: KitchenExport) {
+    this.usage.act('export-download');
+    this.downloading.set(e.id);
+    try {
+      download(e.file?.name ?? 'kollegianeren.zip', await this.exporter.file(e));
     } catch (err) {
       this.notify.error(err);
-      this.exportStatus.set('');
     } finally {
-      this.exporting.set(false);
+      this.downloading.set('');
     }
+  }
+
+  // Still waiting after an hour: tokeserver is probably down.
+  protected late(e: KitchenExport) {
+    return e.status === 'queued' && !!e.requestedAt && Date.now() - e.requestedAt.toMillis() > 60 * 60e3;
+  }
+
+  protected kb(e: KitchenExport) {
+    return Math.max(1, Math.round((e.file?.size ?? 0) / 1024));
   }
 }
