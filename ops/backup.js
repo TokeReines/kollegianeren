@@ -186,11 +186,14 @@ function savePurchases(kitchenId, docs, kind) {
   writeNdjson(file, docs);
 }
 
+// The purchases after the newest one backed up. A kitchen with none in the window when its backfill
+// ended has no cursor yet: then from the start of the window, or it would never be backed up.
 async function incremental(ref, st) {
-  if (!st.newest) return;
+  if (!st.newest && !st.backfillDone) return; // the backfill sets the cursor
   const base = ref.collection('purchases').orderBy('timestamp').orderBy(FieldPath.documentId());
   while (await canSpend(CHUNK)) {
-    const docs = await get(base.startAfter(ts(st.newest), st.newest.id).limit(CHUNK));
+    const q = st.newest ? base.startAfter(ts(st.newest), st.newest.id) : base.where('timestamp', '>=', cutoff);
+    const docs = await get(q.limit(CHUNK));
     savePurchases(ref.id, docs, 'new');
     if (docs.length) { st.newest = cursorOf(docs[docs.length - 1]); st.stored += docs.length; }
     if (docs.length < CHUNK) return true;
@@ -272,7 +275,10 @@ async function reconcile(ref, st) {
   const live = agg.data().count;
   reads += Math.max(1, Math.ceil(live / 1000)); // count() costs a read per 1000 index entries
   st.lastCount = { at: new Date().toISOString(), live, stored: st.stored };
-  if (live !== st.stored) log(`WARN ${ref.id}: live ${live} purchases ${KEEP_DAYS ? `in the last ${KEEP_DAYS} days` : 'in all'}, backed up ${st.stored} (deletes since backup)`);
+  if (live !== st.stored) {
+    log(`WARN ${ref.id}: live ${live} purchases ${KEEP_DAYS ? `in the last ${KEEP_DAYS} days` : 'in all'}, backed up ${st.stored} ` +
+      (live < st.stored ? '(deletes since backup)' : '(missing from the backup)'));
+  }
 }
 
 (async () => {
