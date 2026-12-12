@@ -11,7 +11,6 @@ import {HouseBattle, HouseCategory, houseBoard, houseState} from '../../interfac
 import {User, byRoom} from '../../interfaces/user';
 import {AuthService} from '../../services/auth.service';
 import {HouseBattleService} from '../../services/house-battle.service';
-import {LeagueService} from '../../services/league.service';
 import {Notify} from '../../services/notify.service';
 import {TranslateService} from '../../services/translate.service';
 import {UserService} from '../../services/user.service';
@@ -100,7 +99,6 @@ export function houseIcon(category: HouseCategory): string {
 })
 export class HouseBattleCardComponent {
   private readonly house = inject(HouseBattleService);
-  private readonly league = inject(LeagueService);
   private readonly notify = inject(Notify);
   private readonly i18n = inject(TranslateService);
   private readonly confirm = inject(Confirm);
@@ -109,7 +107,7 @@ export class HouseBattleCardComponent {
   readonly battle = input.required<HouseBattle>();
 
   private readonly residents = toSignal(inject(UserService).listActive().pipe(map(list => list.sort(byRoom))), {initialValue: [] as User[]});
-  protected readonly state = computed(() => houseState(this.battle(), this.league.now()));
+  protected readonly state = computed(() => houseState(this.battle(), this.house.now()));
   protected readonly rows = computed(() => houseBoard(this.battle(), this.residents()));
   protected readonly all = signal(false);
   protected readonly shownMax = SHOWN;

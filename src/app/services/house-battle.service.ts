@@ -28,8 +28,15 @@ export class HouseBattleService {
     orderBy('to', 'desc'), limit(20))), [] as HouseBattle[]);
   readonly battles = toSignal(this.battles$, {initialValue: []});
 
+  // The minute tick, or the moment the list last changed if that is later: a battle started "now"
+  // is on at once, not at the next tick.
+  readonly now = computed(() => {
+    this.battles();
+    return Math.max(this.league.now(), Date.now());
+  });
+
   readonly live = computed(() => {
-    const now = this.league.now();
+    const now = this.now();
     return this.battles().filter(b => houseState(b, now) === 'live');
   });
 

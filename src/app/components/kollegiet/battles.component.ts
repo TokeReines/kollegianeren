@@ -84,7 +84,7 @@ export class BattlesComponent {
 
   // Inside the kitchen: on now first, then coming, then the last week's.
   protected readonly houseBattles = computed(() => {
-    const now = this.league.now();
+    const now = this.house.now();
     const order = {live: 0, upcoming: 1, ended: 2};
     return [...this.house.battles()].sort((a, b) => order[houseState(a, now)] - order[houseState(b, now)] || millis(b.to) - millis(a.to));
   });
