@@ -37,9 +37,9 @@ import {liveBoard} from './live-board';
           </li>
         }
       </ol>
-      @for (x of live.bumps(); track x.at + x.kitchenId) {
-        @if (x.kitchenId !== me()) {
-          <span class="toast">{{ kollegiet.card(x.kitchenId).emoji }} +{{ x.n }}</span>
+      @for (x of live.bumps(); track x.at + x.id) {
+        @if (x.id !== me()) {
+          <span class="toast">{{ kollegiet.card(x.id).emoji }} +{{ x.n }}</span>
         }
       }
     </div>
@@ -78,7 +78,7 @@ export class BattleTickerComponent {
   private readonly id = computed(() => this.battle().id);
   private readonly tallies = toSignal(toObservable(this.id).pipe(switchMap(id => this.league.tallies(id))), {initialValue: null});
   protected readonly rows = computed(() => scoreboard(this.battle(), this.tallies() ?? [], this.league.now()));
-  protected readonly live = liveBoard(this.rows, computed(() => this.tallies() ? this.id() : ''));
+  protected readonly live = liveBoard(this.rows, computed(() => this.tallies() ? this.id() : ''), r => r.kitchenId);
   protected readonly me = computed(() => this.auth.membership()?.kitchenId ?? '');
   protected readonly icon = computed(() => LeagueService.metricIcon(this.battle().metric));
   // What the number counts: øl, spisende, besøg...

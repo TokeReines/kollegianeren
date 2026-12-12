@@ -39,6 +39,12 @@
   </div>
 }
 
+@for (b of houseBattles(); track b.id) {
+  <div class="battles">
+    <app-house-ticker [battle]="b" />
+  </div>
+}
+
 <div class="panes">
   <section class="pane" [attr.aria-label]="'BUY_PRODUCTS' | translate">
     <header>

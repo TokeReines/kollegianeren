@@ -25,8 +25,8 @@ import {TranslatePipe} from '../../translate.pipe';
 import {KitchenChipComponent} from './kitchen-chip.component';
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const DIALOG_STYLES = `
+export const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+export const DIALOG_STYLES = `
   form { display: flex; flex-direction: column; gap: 12px; }
   .first { margin-top: 8px; }
   .when { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }

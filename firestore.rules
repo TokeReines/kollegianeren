@@ -789,17 +789,45 @@ service cloud.firestore {
         }
       }
 
+      // A battle inside the kitchen (interfaces/house-battle.ts): resident against resident. Any of
+      // the kitchen's logins starts one, signs residents up for an open one, and moves the scores
+      // next to a sale while it is on. Trusted like the sold counter; nothing else changes after
+      // the start. Calling it off: any login until it ends, managers after.
+      match /houseBattles/{id} {
+        allow read: if isMember(kid);
+        allow create: if isMember(kid)
+          && request.resource.data.keys().hasOnly(['title', 'category', 'from', 'to', 'who', 'participants', 'scores', 'createdAt'])
+          && request.resource.data.keys().hasAll(['title', 'category', 'from', 'to', 'who', 'participants', 'scores', 'createdAt'])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 80
+          && request.resource.data.category in ['all', 'beer', 'cider', 'soda', 'water', 'wine', 'spirits', 'snack', 'other']
+          && request.resource.data.from is timestamp && request.resource.data.to is timestamp
+          && request.resource.data.to > request.resource.data.from && request.resource.data.to > request.time
+          && request.resource.data.to <= request.resource.data.from + duration.value(31, 'd')
+          && request.resource.data.who in ['all', 'chosen', 'open']
+          && request.resource.data.participants is list && request.resource.data.participants.size() <= 200
+          && request.resource.data.scores is map && request.resource.data.scores.size() == 0
+          && request.resource.data.createdAt == request.time;
+        allow update: if isMember(kid) && request.time < resource.data.to
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['scores', 'participants'])
+          && request.resource.data.scores is map
+          && (request.resource.data.scores == resource.data.scores || request.time >= resource.data.from)
+          && request.resource.data.participants is list && request.resource.data.participants.size() <= 200
+          && (request.resource.data.participants == resource.data.participants || resource.data.who == 'open');
+        allow delete: if canManage(kid) || (isMember(kid) && request.time < resource.data.to);
+      }
+
       // A resident's own entry, for the self-view link.
       match /users/{userId} {
         allow get: if viewsResident(kid, userId);
       }
 
       // users (residents): every member reads, managers write. Purchases, removed, messages, meals, members,
-      // appVersions, usage and exports are matched above; rules are OR'ed, so they are excluded here or this would bypass them.
+      // appVersions, usage, exports and houseBattles are matched above; rules are OR'ed, so they are excluded here or this would bypass them.
       // {collection}/ first, because {sub=**} alone would also match the kitchen doc itself.
       match /{collection}/{rest=**} {
-        allow read: if isMember(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports']);
-        allow write: if canManage(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports']);
+        allow read: if isMember(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports', 'houseBattles']);
+        allow write: if canManage(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports', 'houseBattles']);
       }
     }
   }

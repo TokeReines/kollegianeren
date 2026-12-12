@@ -240,6 +240,29 @@ happen, and the rules check the claim:
 proposes categories from product names for the maker to check, before any writes. The buy page
 ignores it.
 
+## Battles inside the kitchen
+
+Resident against resident, in one kitchen: who buys the most beer on New Year's Eve. Asked for by
+Ny2, who saw no shrinkage at all while a battle was on. Never seen by other kitchens.
+
+- **Data.** `kitchens/{kid}/houseBattles/{id}`: `title`, `category` (`all` or a product category),
+  `from`, `to` (at most 31 days), `who`, `participants` (resident ids) and `scores` (units per
+  resident id). One document, so a sale is one extra write and one read on each of the kitchen's
+  screens.
+- **Who is in** (`who`), chosen by whoever starts it, on trust:
+  - `all`: everyone who buys while it is on.
+  - `chosen`: the residents picked when it is started. The list is fixed.
+  - `open`: residents sign up, and leave, on the battle's card, also after the start.
+- **Scores.** The tablet adds the sale's units to each buyer who is in, right after the sale, as
+  its own write (`HouseBattleService.onSale`). An undo takes them back. The rules allow any of the
+  kitchen's logins to move `scores` between `from` and `to`, and nothing else; trusted like the
+  `sold` counter. No job checks the result.
+- **Screens.** The Battles tab ("På køkkenet", above the battles between kitchens), a strip on the
+  buy page while one is on, and a big screen (`/kollegiet/battle/house/:id`).
+- **Privacy.** Statistik still has no ranking of what residents drink. This one exists only while
+  a kitchen has started it, shows only who is in it, and is gone a week after it ends. The privacy
+  page says so.
+
 ## The league job (`ops/league.js`)
 
 The job is not on the live path. It settles and checks, on tokeserver like `admin-stats.js`, with
