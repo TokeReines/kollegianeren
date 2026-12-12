@@ -11,7 +11,7 @@ export const routes: Routes = [
   {path: 'privacy', loadComponent: () => import('./components/privacy/privacy.component').then(m => m.PrivacyComponent)},
   {path: 'me/:token', loadComponent: () => import('./components/resident-view/resident-view.component').then(m => m.ResidentViewComponent)},
   // A battle full screen, for a TV at a party: outside the shell, no menu or top bar.
-  {path: 'kollegiet/battle/house/:id', canActivate: [authGuard], loadComponent: () => import('./components/kollegiet/house-scoreboard.component').then(m => m.HouseScoreboardComponent)},
+  {path: 'battle/:id', canActivate: [authGuard], loadComponent: () => import('./components/house-battle/house-scoreboard.component').then(m => m.HouseScoreboardComponent)},
   {path: 'kollegiet/battle/:id', canActivate: [authGuard], loadComponent: () => import('./components/kollegiet/scoreboard.component').then(m => m.ScoreboardComponent)},
   {
     path: '', component: HomeComponent, canActivate: [authGuard], canActivateChild: [authGuard],

@@ -67,7 +67,7 @@ export function houseIcon(category: HouseCategory): string {
         }
         <span class="spacer"></span>
         @if (state() !== 'upcoming') {
-          <a mat-button [routerLink]="['/kollegiet/battle/house', battle().id]"><mat-icon>tv</mat-icon> {{ "KOL_BIG_SCREEN" | translate }}</a>
+          <a mat-button [routerLink]="['/battle', battle().id]"><mat-icon>tv</mat-icon> {{ "KOL_BIG_SCREEN" | translate }}</a>
         }
         @if (state() !== 'ended') {
           <button mat-button (click)="callOff()"><mat-icon>close</mat-icon> {{ "KOL_CALL_OFF" | translate }}</button>

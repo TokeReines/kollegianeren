@@ -1,27 +1,27 @@
-import {Component, computed, inject, input} from '@angular/core';
+import {Component, computed, inject, input, output} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
-import {RouterLink} from '@angular/router';
 import {MatIconModule} from '@angular/material/icon';
 import {HouseBattle, houseBoard} from '../../interfaces/house-battle';
 import {UserService} from '../../services/user.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {ResidentAvatarComponent} from '../shared/resident-avatar.component';
 import {houseIcon} from './house-battle-card.component';
-import {liveBoard} from './live-board';
+import {liveBoard} from '../kollegiet/live-board';
 
 const SHOWN = 6;
 
 // A live battle inside the kitchen on the buy page, to look at: the top of the standings in a
-// line, and a pop when someone moves.
+// line, and a pop when someone moves. A tap opens the kitchen's battles (HouseBattlesPanelComponent).
 @Component({
   selector: 'app-house-ticker',
-  imports: [RouterLink, MatIconModule, ResidentAvatarComponent, TranslatePipe],
+  imports: [MatIconModule, ResidentAvatarComponent, TranslatePipe],
   template: `
-    <div class="ticker">
-      <a class="title" [routerLink]="['/kollegiet/battle/house', battle().id]">
+    <div class="ticker" role="button" tabindex="0" (click)="opened.emit()" (keydown.enter)="opened.emit()"
+         [attr.aria-label]="('HOUSE_TITLE' | translate) + ': ' + battle().title">
+      <span class="title">
         <mat-icon>{{ icon() }}</mat-icon>
         <b>{{ battle().title }}</b>
-      </a>
+      </span>
       <ol class="rows">
         @for (r of rows(); track r.userId) {
           <li [class.bump]="live.bumped().has(r.userId)" [attr.aria-label]="('KOL_RANK' | translate) + ' ' + r.rank + ': ' + r.resident.name + ', ' + r.score">
@@ -43,8 +43,8 @@ const SHOWN = 6;
   styles: `
     :host { display: block; flex: 1; min-width: 0; }
     .ticker { display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 12px; border-radius: 14px; min-height: 40px; box-sizing: border-box;
-      background: var(--mat-sys-surface-container); border: 1px solid var(--mat-sys-tertiary); min-width: 0; }
-    .title { display: flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+      background: var(--mat-sys-surface-container); border: 1px solid var(--mat-sys-tertiary); min-width: 0; cursor: pointer; }
+    .title { display: flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
     .title b { overflow: hidden; text-overflow: ellipsis; }
     .title mat-icon { color: var(--mat-sys-tertiary); }
     .rows { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; min-width: 0; flex: 1; scrollbar-width: none; }
@@ -62,6 +62,8 @@ const SHOWN = 6;
 })
 export class HouseTickerComponent {
   readonly battle = input.required<HouseBattle>();
+  // A tap anywhere on the strip: the buy page opens the kitchen's battles.
+  readonly opened = output<void>();
   private readonly residents = toSignal(inject(UserService).listActive(), {initialValue: null});
   private readonly board = computed(() => houseBoard(this.battle(), this.residents() ?? []));
   protected readonly rows = computed(() => this.board().slice(0, SHOWN));

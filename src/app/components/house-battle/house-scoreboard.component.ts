@@ -12,7 +12,7 @@ import {millis} from '../../time';
 import {TranslatePipe} from '../../translate.pipe';
 import {ResidentAvatarComponent} from '../shared/resident-avatar.component';
 import {houseIcon} from './house-battle-card.component';
-import {clockText, liveBoard} from './live-board';
+import {clockText, liveBoard} from '../kollegiet/live-board';
 
 // A battle inside the kitchen full screen, for the TV at a party: the residents in it with big
 // counters, who just moved, the lead changing hands, and confetti when it is over. Looks like the
@@ -74,7 +74,7 @@ import {clockText, liveBoard} from './live-board';
       }
     </div>
   `,
-  styleUrl: './scoreboard.component.scss',
+  styleUrl: '../kollegiet/scoreboard.component.scss',
   styles: `.who.house { display: flex; align-items: center; gap: 12px; min-width: 0; } .who.house b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
 })
 export class HouseScoreboardComponent {
@@ -135,13 +135,9 @@ export class HouseScoreboardComponent {
     return `${Math.max(4, 100 * score / this.max())}%`;
   }
 
-  // Back to the page it was opened from; to Kollegiet's battles when there is none.
+  // Back to the page it was opened from; to the buy page when there is none.
   protected back() {
     const previous = this.history.previous;
-    if (previous && !previous.startsWith('/kollegiet/battle/')) {
-      this.router.navigateByUrl(previous);
-    } else {
-      this.router.navigate(['/kollegiet'], {queryParams: {tab: 'battles'}});
-    }
+    this.router.navigateByUrl(previous && !previous.startsWith('/battle/') ? previous : '/');
   }
 }

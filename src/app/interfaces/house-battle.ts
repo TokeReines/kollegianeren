@@ -29,7 +29,7 @@ export interface HouseBattle {
 export type HouseBattleFields = Pick<HouseBattle, 'title' | 'category' | 'from' | 'to' | 'who' | 'participants'>;
 
 export const HOUSE_PARTICIPANTS_MAX = 200;
-// How long a finished one stays on the Battles tab.
+// How long a finished one stays in the kitchen's list of battles.
 export const HOUSE_KEPT_DAYS = 7;
 
 export function houseState(b: Pick<HouseBattle, 'from' | 'to'>, now = Date.now()): BattleState {

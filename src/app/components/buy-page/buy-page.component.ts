@@ -5,6 +5,7 @@ import {map} from 'rxjs';
 import {RouterLink} from '@angular/router';
 import {MatBadgeModule} from '@angular/material/badge';
 import {MatBottomSheet} from '@angular/material/bottom-sheet';
+import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {Product, fitsStock, isLowStock, stockLeft} from '../../interfaces/product';
@@ -24,7 +25,7 @@ import {AuthService} from '../../services/auth.service';
 import {KollegietService} from '../../services/kollegiet.service';
 import {LeagueService} from '../../services/league.service';
 import {BattleTickerComponent} from '../kollegiet/battle-ticker.component';
-import {HouseTickerComponent} from '../kollegiet/house-ticker.component';
+import {HouseTickerComponent} from '../house-battle/house-ticker.component';
 import {HouseBattleService} from '../../services/house-battle.service';
 import {KitchenChipComponent} from '../kollegiet/kitchen-chip.component';
 import {WhoIsComingComponent} from '../kollegiet/who-is-coming.component';
@@ -52,6 +53,7 @@ export class BuyPageComponent {
   private readonly notify = inject(Notify);
   private readonly i18n = inject(TranslateService);
   private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly dialog = inject(MatDialog);
 
   private readonly allProducts = toSignal(inject(ProductService).listActive(), {initialValue: []});
   // Most bought first. The order is fixed when the page opens (and when products are added or
@@ -221,6 +223,13 @@ export class BuyPageComponent {
 
   protected openHistory() {
     this.bottomSheet.open(HistoryBottomSheetComponent);
+  }
+
+  // The kitchen's own battles: start one, sign up, the big screen. Loaded when first opened, so
+  // the buy page stays light.
+  protected async openBattles() {
+    const {HouseBattlesPanelComponent} = await import('../house-battle/house-battles-panel.component');
+    this.dialog.open(HouseBattlesPanelComponent, {width: '560px', maxWidth: '96vw', autoFocus: 'dialog'});
   }
 
   private onlyLeft(product: Product): string {

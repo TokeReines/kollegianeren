@@ -20,7 +20,7 @@ import {ProductService} from '../../services/product.service';
 import {UserService} from '../../services/user.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {notBlank} from '../../validators';
-import {DIALOG_STYLES, hhmm} from './dialogs';
+import {DIALOG_STYLES, hhmm} from '../kollegiet/dialogs';
 
 const PICK_STYLES = `
   .room { color: var(--mat-sys-on-surface-variant); margin-right: 4px; }
