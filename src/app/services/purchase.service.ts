@@ -7,6 +7,7 @@ import {User} from '../interfaces/user';
 import {db, snapshotOptions} from '../firebase';
 import {getDocs} from '../read-meter';
 import {AuthService} from './auth.service';
+import {HouseBattleService} from './house-battle.service';
 import {LeagueService} from './league.service';
 import {kitchenCollection, watchInKitchen} from './kitchen-data';
 import {millis} from '../time';
@@ -20,6 +21,7 @@ export class PurchaseService {
   private readonly usage = inject(UsageService);
   private readonly auth = inject(AuthService);
   private readonly league = inject(LeagueService);
+  private readonly house = inject(HouseBattleService);
 
   private purchases() {
     return kitchenCollection(this.auth.currentKitchenId, 'purchases');
@@ -62,6 +64,7 @@ export class PurchaseService {
     this.moveCounters([{product, units: amount * buyers.length}], -1).catch(() => undefined);
     // Live battles the kitchen is in: its own, separate write after the sale (docs/kollegiet.md, Battles).
     this.league.onSale(product, amount * buyers.length);
+    this.house.onSale(product, amount, buyers.map(b => b.id));
     return sale;
   }
 
@@ -74,6 +77,7 @@ export class PurchaseService {
     this.takeBack(batch, purchase);
     await batch.commit();
     this.league.onSale(product ?? {category: null}, -(Number(purchase.amount) || 0), millis(purchase.timestamp));
+    this.house.onSale(product ?? {category: null}, -(Number(purchase.amount) || 0), [purchase.userId], millis(purchase.timestamp));
     if (product) {
       await this.moveCounters([{product, units: Number(purchase.amount) || 0}], 1).catch(() => undefined);
     }

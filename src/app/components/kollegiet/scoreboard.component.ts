@@ -11,7 +11,7 @@ import {NavHistory} from '../../services/nav-history.service';
 import {millis} from '../../time';
 import {TranslatePipe} from '../../translate.pipe';
 import {KitchenChipComponent} from './kitchen-chip.component';
-import {liveBoard} from './live-board';
+import {clockText, liveBoard} from './live-board';
 
 // A battle full screen, for a TV or a projector at a party: big counters, who just moved, the
 // lead changing hands, and confetti when it is over.
@@ -41,7 +41,7 @@ export class ScoreboardComponent {
     return b ? scoreboard(b, this.tallies() ?? [], this.clock()) : [];
   });
   protected readonly max = computed(() => Math.max(1, ...this.rows().map(r => r.score)));
-  protected readonly live = liveBoard(this.rows, computed(() => this.tallies() && this.battle() ? this.id() : ''));
+  protected readonly live = liveBoard(this.rows, computed(() => this.tallies() && this.battle() ? this.id() : ''), r => r.kitchenId);
   protected readonly burstMinutes = BURST_MINUTES;
   protected readonly icon = computed(() => {
     const b = this.battle();
@@ -56,11 +56,7 @@ export class ScoreboardComponent {
     if (!b) {
       return '';
     }
-    const target = this.state() === 'upcoming' ? millis(b.from) : millis(b.to);
-    const s = Math.max(0, Math.floor((target - this.clock()) / 1000));
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const days = Math.floor(s / 86400);
-    return `${days ? days + 'd ' : ''}${Math.floor(s / 3600) % 24}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+    return clockText((this.state() === 'upcoming' ? millis(b.from) : millis(b.to)) - this.clock());
   });
 
   constructor() {

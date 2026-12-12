@@ -39,10 +39,17 @@
   </div>
 }
 
+@for (b of houseBattles(); track b.id) {
+  <div class="battles">
+    <app-house-ticker [battle]="b" (opened)="openBattles()" />
+  </div>
+}
+
 <div class="panes">
   <section class="pane" [attr.aria-label]="'BUY_PRODUCTS' | translate">
     <header>
       <h2>{{ "BUY_PRODUCTS" | translate }}</h2>
+      <button mat-button class="history" (click)="openBattles()"><mat-icon>emoji_events</mat-icon> {{ "HOUSE_BUTTON" | translate }}</button>
       <button mat-button class="history" (click)="openHistory()"><mat-icon>history</mat-icon> {{ "BEERSYSTEM_HISTORY" | translate }}</button>
     </header>
     <div class="grid products">
