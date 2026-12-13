@@ -3,7 +3,7 @@ import {Observable, catchError, of, switchMap} from 'rxjs';
 import {db, watch} from '../firebase';
 import {Membership} from './auth.service';
 
-export type KitchenCollection = 'products' | 'users' | 'purchases' | 'removed' | 'messages' | 'members' | 'meals' | 'summaries' | 'usage' | 'settlements' | 'settings' | 'exports';
+export type KitchenCollection = 'products' | 'users' | 'purchases' | 'removed' | 'messages' | 'members' | 'meals' | 'summaries' | 'usage' | 'settlements' | 'settings' | 'exports' | 'houseBattles';
 
 export function kitchenCollection(kitchenId: string, name: KitchenCollection): CollectionReference {
   return collection(db, 'kitchens', kitchenId, name);

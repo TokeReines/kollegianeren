@@ -38,8 +38,8 @@
     </ol>
 
     <div class="toasts" aria-live="polite">
-      @for (x of live.bumps(); track x.at + x.kitchenId) {
-        <span class="toast">{{ kollegiet.card(x.kitchenId).emoji }} {{ kollegiet.card(x.kitchenId).name }} +{{ x.n }}</span>
+      @for (x of live.bumps(); track x.at + x.id) {
+        <span class="toast">{{ kollegiet.card(x.id).emoji }} {{ kollegiet.card(x.id).name }} +{{ x.n }}</span>
       }
     </div>
   } @else {

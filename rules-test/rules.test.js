@@ -360,6 +360,49 @@ test('exports: managers ask and download; tablets, other kitchens and clients wr
   await assertFails(getDoc(doc(tab, 'kitchens', A, 'exports', ref.id, 'parts', '0')));
   await assertFails(getDocs(collectionGroup(owner, 'exports')));
 });
+// Battles inside the kitchen (HouseBattleService): any of the kitchen's logins starts one and moves the scores while it is on.
+test('house battles: tablets start, sign up and score while it is on; nothing else changes, other kitchens see nothing', async () => {
+  const now = Date.now();
+  const fields = (extra = {}) => ({ title: 'Nytår', category: 'beer', from: Timestamp.fromMillis(now - 60e3), to: Timestamp.fromMillis(now + 3600e3),
+    who: 'open', participants: [], scores: {}, createdAt: serverTimestamp(), ...extra });
+  await seedInvite('t1', unused()); await redeem('tab', 't1', A, 'tablet');
+  const tab = asKitchen('tab');
+  const col = db => collection(db, 'kitchens', A, 'houseBattles');
+  const ref = await assertSucceeds(addDoc(col(tab), fields()));
+  await assertFails(addDoc(col(tab), fields({ scores: { u1: 5 } })));
+  await assertFails(addDoc(col(tab), fields({ category: 'gold' })));
+  await assertFails(addDoc(col(tab), fields({ who: 'some' })));
+  await assertFails(addDoc(col(tab), fields({ title: '' })));
+  await assertFails(addDoc(col(tab), fields({ to: Timestamp.fromMillis(now - 1000) })));
+  await assertFails(addDoc(col(tab), fields({ to: Timestamp.fromMillis(now + 32 * 864e5) })));
+  await assertFails(addDoc(col(tab), fields({ createdAt: Timestamp.fromMillis(now - 5000) })));
+  await assertFails(addDoc(col(tab), fields({ extra: 1 })));
+  await assertFails(addDoc(col(asKitchen(B)), fields()));
+  const mine = doc(tab, 'kitchens', A, 'houseBattles', ref.id);
+  await assertSucceeds(updateDoc(mine, { participants: arrayUnion('u1', 'u2') }));
+  await assertSucceeds(updateDoc(mine, { 'scores.u1': increment(2) }));
+  await assertSucceeds(updateDoc(mine, { participants: arrayRemove('u2') }));
+  await assertFails(updateDoc(mine, { title: 'Andet' }));
+  await assertFails(updateDoc(mine, { to: Timestamp.fromMillis(now + 7200e3) }));
+  await assertFails(updateDoc(mine, { scores: 'x' }));
+  await assertSucceeds(getDocs(query(col(tab), where('to', '>=', Timestamp.fromMillis(now - 7 * 864e5)), orderBy('to', 'desc'), limit(20))));
+  await assertFails(getDocs(col(asKitchen(B))));
+  await assertFails(updateDoc(doc(asKitchen(B), 'kitchens', A, 'houseBattles', ref.id), { 'scores.u1': increment(1) }));
+  // Picked beforehand: the list is fixed. Not started yet: no scores.
+  const chosen = await assertSucceeds(addDoc(col(tab), fields({ who: 'chosen', participants: ['u1'], from: Timestamp.fromMillis(now + 600e3) })));
+  const later = doc(tab, 'kitchens', A, 'houseBattles', chosen.id);
+  await assertFails(updateDoc(later, { participants: arrayUnion('u3') }));
+  await assertFails(updateDoc(later, { 'scores.u1': increment(1) }));
+  // Over: the scores stand, and only a manager removes it.
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'kitchens', A, 'houseBattles', 'old'),
+    { ...fields(), from: Timestamp.fromMillis(now - 7200e3), to: Timestamp.fromMillis(now - 3600e3), createdAt: Timestamp.fromMillis(now - 7200e3) }));
+  const old = doc(tab, 'kitchens', A, 'houseBattles', 'old');
+  await assertFails(updateDoc(old, { 'scores.u1': increment(1) }));
+  await assertFails(updateDoc(old, { participants: arrayUnion('u1') }));
+  await assertFails(deleteDoc(old));
+  await assertSucceeds(deleteDoc(doc(asKitchen(A), 'kitchens', A, 'houseBattles', 'old')));
+  await assertSucceeds(deleteDoc(later));
+});
 test('removing a member cannot be undone by replaying the old invite', async () => {
   await seedInvite('t1', unused()); await redeem('tab', 't1', A, 'tablet');
   const owner = asKitchen(A);
