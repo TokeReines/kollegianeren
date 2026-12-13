@@ -2,6 +2,7 @@ import {Injectable, inject} from '@angular/core';
 import {WriteBatch, doc, increment, limit, orderBy, query, serverTimestamp, where, writeBatch} from 'firebase/firestore';
 import {Observable} from 'rxjs';
 import {Product, tracksStock} from '../interfaces/product';
+import {GUESTS_ID, GUESTS_NAME, GuestBuyer, isGuestPurchase} from '../interfaces/party';
 import {Purchase} from '../interfaces/purchase';
 import {User} from '../interfaces/user';
 import {db, snapshotOptions} from '../firebase';
@@ -51,9 +52,25 @@ export class PurchaseService {
   // Every buyer gets `amount` of the product: one purchase each, in one batch (queued while
   // offline, like any write). The stock and sold counters go in a second one: if that fails, for
   // a product deleted meanwhile, the purchases still count. Resolves once the server has them.
-  sell(product: Product, amount: number, buyers: User[]): Promise<void> {
-    this.usage.act(buyers.length > 1 ? 'buy-group' : 'buy');
+  // Party guests (interfaces/party.ts) buy on the shared guests' line, and what each has bought is
+  // counted on their party in the same batch, so the party always adds up to its purchases.
+  sell(product: Product, amount: number, buyers: User[], guests: GuestBuyer[] = []): Promise<void> {
+    this.usage.act(buyers.length + guests.length > 1 ? 'buy-group' : 'buy');
+    if (guests.length) {
+      this.usage.act('buy-guest');
+    }
     const batch = writeBatch(db);
+    const counts = new Map<string, Record<string, ReturnType<typeof increment>>>();
+    for (const g of guests) {
+      batch.set(doc(this.purchases()), {
+        productId: product.id, productName: product.name, amount, price: product.price * amount,
+        userId: GUESTS_ID, userName: GUESTS_NAME, userRoom: null, timestamp: serverTimestamp(), party: g.partyId, guest: g.guestId,
+      });
+      counts.set(g.partyId, {...counts.get(g.partyId), ...this.count(g.guestId, amount, product.price * amount)});
+    }
+    for (const [partyId, moves] of counts) {
+      batch.update(doc(kitchenCollection(this.auth.currentKitchenId, 'parties'), partyId), moves);
+    }
     for (const buyer of buyers) {
       batch.set(doc(this.purchases()), {
         productId: product.id, productName: product.name, amount, price: product.price * amount,
@@ -61,9 +78,10 @@ export class PurchaseService {
       });
     }
     const sale = batch.commit();
-    this.moveCounters([{product, units: amount * buyers.length}], -1).catch(() => undefined);
+    this.moveCounters([{product, units: amount * (buyers.length + guests.length)}], -1).catch(() => undefined);
     // Live battles the kitchen is in: its own, separate write after the sale (docs/kollegiet.md, Battles).
-    this.league.onSale(product, amount * buyers.length);
+    // Guests' drinks count for the kitchen, not in a battle between its residents.
+    this.league.onSale(product, amount * (buyers.length + guests.length));
     this.house.onSale(product, amount, buyers.map(b => b.id));
     return sale;
   }
@@ -71,13 +89,22 @@ export class PurchaseService {
   // Takes a purchase back (a wrong tap, or a correction by the treasurer), and gives its units
   // back to the stock and sold counters. Tablets may do this for a minute after buying. A note in
   // removed/ goes with it, so Regnskab's nightly summary (ops/stats-summary.js) can leave it out.
-  async remove(purchase: Purchase, product: Pick<Product, 'id' | 'stock' | 'category'> | undefined): Promise<void> {
+  // A party guest's purchase comes off the guest's count too, while the party is still there
+  // (`partyOpen`; a closed party is deleted).
+  async remove(purchase: Purchase, product: Pick<Product, 'id' | 'stock' | 'category'> | undefined, partyOpen = false): Promise<void> {
     this.usage.act('purchase-remove');
     const batch = writeBatch(db);
     this.takeBack(batch, purchase);
+    const guest = isGuestPurchase(purchase);
+    if (guest && partyOpen && purchase.party && purchase.guest) {
+      batch.update(doc(kitchenCollection(this.auth.currentKitchenId, 'parties'), purchase.party),
+        this.count(purchase.guest, -(Number(purchase.amount) || 0), -(Number(purchase.price) || 0)));
+    }
     await batch.commit();
     this.league.onSale(product ?? {category: null}, -(Number(purchase.amount) || 0), millis(purchase.timestamp));
-    this.house.onSale(product ?? {category: null}, -(Number(purchase.amount) || 0), [purchase.userId], millis(purchase.timestamp));
+    if (!guest) {
+      this.house.onSale(product ?? {category: null}, -(Number(purchase.amount) || 0), [purchase.userId], millis(purchase.timestamp));
+    }
     if (product) {
       await this.moveCounters([{product, units: Number(purchase.amount) || 0}], 1).catch(() => undefined);
     }
@@ -91,6 +118,11 @@ export class PurchaseService {
       userId: purchase.userId, productName: purchase.productName ?? null, amount: purchase.amount, price: purchase.price ?? null,
       timestamp: purchase.timestamp, removedAt: serverTimestamp(),
     });
+  }
+
+  // What a guest's sale (or its undo, negative) moves on the party.
+  private count(guestId: string, units: number, kr: number) {
+    return {[`tally.${guestId}.units`]: increment(units), [`tally.${guestId}.kr`]: increment(kr)};
   }
 
   // direction -1 for a sale (stock down, sold up), 1 for taking it back.

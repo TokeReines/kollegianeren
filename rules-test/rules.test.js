@@ -403,6 +403,76 @@ test('house battles: tablets start, sign up and score while it is on; nothing el
   await assertSucceeds(deleteDoc(doc(asKitchen(A), 'kitchens', A, 'houseBattles', 'old')));
   await assertSucceeds(deleteDoc(later));
 });
+// Parties with guests (PartyService, PurchaseService.sell): any login makes one and sells to its guests; settling is the managers'.
+test('parties: tablets make one, add guests and sell to them with the count in the same batch; only managers settle, move to a host and delete a used one', async () => {
+  const now = Date.now();
+  const fields = (extra = {}) => ({ title: 'Nytårsfest', from: Timestamp.fromMillis(now - 60e3), to: Timestamp.fromMillis(now + 6 * 3600e3),
+    guests: {}, tally: {}, settled: {}, createdAt: serverTimestamp(), ...extra });
+  await seedInvite('t1', unused()); await redeem('tab', 't1', A, 'tablet');
+  const tab = asKitchen('tab'), owner = asKitchen(A);
+  const col = db => collection(db, 'kitchens', A, 'parties');
+  const ref = await assertSucceeds(addDoc(col(tab), fields({ guests: { g1abc234: { name: 'Emil', hostId: 'u1' } } })));
+  await assertFails(addDoc(col(tab), fields({ tally: { g1abc234: { units: 5, kr: 30 } } })));
+  await assertFails(addDoc(col(tab), fields({ settled: { g1abc234: { how: 'paid', kr: 0, at: null } } })));
+  await assertFails(addDoc(col(tab), fields({ title: '' })));
+  await assertFails(addDoc(col(tab), fields({ to: Timestamp.fromMillis(now - 1000) })));
+  await assertFails(addDoc(col(tab), fields({ to: Timestamp.fromMillis(now + 80 * 3600e3) })));
+  await assertFails(addDoc(col(tab), fields({ createdAt: Timestamp.fromMillis(now - 5000) })));
+  await assertFails(addDoc(col(tab), fields({ extra: 1 })));
+  await assertFails(addDoc(col(asKitchen(B)), fields()));
+  const party = db => doc(db, 'kitchens', A, 'parties', ref.id);
+  // A guest more, a longer night, and a sale: the purchase and the guest's count together.
+  await assertSucceeds(updateDoc(party(tab), { 'guests.g2abc234': { name: 'Sofie', hostId: 'u1' } }));
+  await assertSucceeds(updateDoc(party(tab), { to: Timestamp.fromMillis(now + 8 * 3600e3) }));
+  const sale = (db, id, extra = {}) => ({ amount: 2, productId: 'p1', productName: 'Beer', price: 10, userId: 'guests', userName: 'Gæster', userRoom: null,
+    timestamp: serverTimestamp(), party: ref.id, guest: 'g1abc234', ...extra });
+  const purchase = (db, id) => doc(db, 'kitchens', A, 'purchases', id);
+  const sell = writeBatch(tab);
+  sell.set(purchase(tab, 'g-sale'), sale());
+  sell.update(party(tab), { 'tally.g1abc234.units': increment(2), 'tally.g1abc234.kr': increment(10) });
+  await assertSucceeds(sell.commit());
+  // The party and the guest only go on the guests' line, and both or neither.
+  await assertFails(setDoc(purchase(tab, 'bad1'), sale(tab, 0, { userId: 'u1' })));
+  const { guest, ...noGuest } = sale();
+  await assertFails(setDoc(purchase(tab, 'bad2'), noGuest));
+  await assertFails(setDoc(purchase(asKitchen(B), 'bad3'), sale()));
+  // Taken back within the minute, with its note and the count down again.
+  const undo = writeBatch(tab);
+  undo.set(purchase(tab, 'g-sale2'), sale());
+  await assertSucceeds(undo.commit());
+  const back = writeBatch(tab);
+  back.delete(purchase(tab, 'g-sale2'));
+  back.set(doc(tab, 'kitchens', A, 'removed', 'g-sale2'), { userId: 'guests', productName: 'Beer', amount: 2, price: 10, timestamp: Timestamp.now(), removedAt: serverTimestamp() });
+  back.update(party(tab), { 'tally.g1abc234.units': increment(-2), 'tally.g1abc234.kr': increment(-10) });
+  await assertSucceeds(back.commit());
+  // Settling is the managers'; so is moving a guest to the host's bill.
+  await assertFails(updateDoc(party(tab), { 'settled.g1abc234': { how: 'paid', kr: 10, at: serverTimestamp() } }));
+  await assertSucceeds(updateDoc(party(owner), { 'settled.g1abc234': { how: 'paid', kr: 10, at: serverTimestamp() } }));
+  await assertSucceeds(updateDoc(party(owner), { 'settled.g1abc234': deleteField() }));
+  const moveId = `fest-${ref.id}-g1abc234`;
+  const hostLine = { amount: 1, productId: moveId, productName: 'Gæst ved fest', price: 10, userId: 'u1', userName: 'Resident', userRoom: '101', timestamp: serverTimestamp() };
+  const guestLine = { amount: 0, productId: moveId, productName: 'Gæst ved fest', price: -10, userId: 'guests', userName: 'Gæster', userRoom: null, timestamp: serverTimestamp() };
+  const move = db => {
+    const b = writeBatch(db);
+    b.set(purchase(db, 'm-host'), hostLine);
+    b.set(purchase(db, 'm-guests'), guestLine);
+    b.update(party(db), { 'settled.g1abc234': { how: 'host', kr: 10, at: serverTimestamp() } });
+    return b.commit();
+  };
+  await assertFails(move(tab));
+  await assertFails(setDoc(purchase(tab, 'm-alone'), guestLine));
+  await assertSucceeds(move(owner));
+  // A negative price stays what it was: a food club bill or a guest move.
+  await assertFails(setDoc(purchase(owner, 'neg'), { ...guestLine, productId: 'p1' }));
+  // Other kitchens see and change nothing; a used party is the managers' to delete, an unused one anyone's.
+  await assertFails(getDocs(col(asKitchen(B))));
+  await assertFails(updateDoc(party(asKitchen(B)), { title: 'Andet' }));
+  await assertSucceeds(getDocs(col(tab)));
+  await assertFails(deleteDoc(party(tab)));
+  const empty = await assertSucceeds(addDoc(col(tab), fields()));
+  await assertSucceeds(deleteDoc(doc(tab, 'kitchens', A, 'parties', empty.id)));
+  await assertSucceeds(deleteDoc(party(owner)));
+});
 test('removing a member cannot be undone by replaying the old invite', async () => {
   await seedInvite('t1', unused()); await redeem('tab', 't1', A, 'tablet');
   const owner = asKitchen(A);

@@ -45,12 +45,19 @@
   </div>
 }
 
+@for (p of liveParties(); track p.id) {
+  <div class="battles">
+    <app-party-strip [party]="p" (opened)="openParties()" />
+  </div>
+}
+
 <div class="panes">
   <section class="pane" [attr.aria-label]="'BUY_PRODUCTS' | translate">
     <header>
       <h2>{{ "BUY_PRODUCTS" | translate }}</h2>
-      <button mat-button class="history" (click)="openBattles()"><mat-icon>emoji_events</mat-icon> {{ "HOUSE_BUTTON" | translate }}</button>
-      <button mat-button class="history" (click)="openHistory()"><mat-icon>history</mat-icon> {{ "BEERSYSTEM_HISTORY" | translate }}</button>
+      <button mat-button class="history" (click)="openBattles()" [attr.aria-label]="'HOUSE_BUTTON' | translate"><mat-icon>emoji_events</mat-icon> <span class="wide">{{ "HOUSE_BUTTON" | translate }}</span></button>
+      <button mat-button class="history" (click)="openParties()" [attr.aria-label]="'PARTY_BUTTON' | translate"><mat-icon>celebration</mat-icon> <span class="wide">{{ "PARTY_BUTTON" | translate }}</span></button>
+      <button mat-button class="history" (click)="openHistory()" [attr.aria-label]="'BEERSYSTEM_HISTORY' | translate"><mat-icon>history</mat-icon> <span class="wide">{{ "BEERSYSTEM_HISTORY" | translate }}</span></button>
     </header>
     <div class="grid products">
       @for (p of products(); track p.id) {
@@ -78,9 +85,24 @@
       }
     </header>
     <div class="grid residents">
+      @if (guests().length) {
+        <h3 class="group">{{ "PARTY_GUESTS" | translate }}</h3>
+        @for (g of guests(); track g.key) {
+          <button type="button" class="tile resident guest" [class.selected]="isBuyer(g.key)" [attr.aria-pressed]="isBuyer(g.key)"
+                  [attr.aria-label]="g.name + ', ' + ('PARTY_GUEST_OF' | translate) + ' ' + hostRoom(g)"
+                  (click)="toggleBuyer(g.key, $event)" (contextmenu)="toggleBuyer(g.key, $event)">
+            <app-resident-avatar [resident]="g" [size]="48" />
+            <span class="text">
+              <span class="name">{{ g.name }}</span>
+              <span class="room">{{ "PARTY_GUEST_OF" | translate }} {{ hostRoom(g) }}</span>
+            </span>
+          </button>
+        }
+        <h3 class="group">{{ "BUY_RESIDENTS" | translate }}</h3>
+      }
       @for (u of residents(); track u.id) {
-        <button type="button" class="tile resident" [class.selected]="isBuyer(u)" [attr.aria-pressed]="isBuyer(u)" [attr.aria-label]="u.name + ', ' + u.room"
-                (click)="toggleBuyer(u, $event)" (contextmenu)="toggleBuyer(u, $event)">
+        <button type="button" class="tile resident" [class.selected]="isBuyer(u.id)" [attr.aria-pressed]="isBuyer(u.id)" [attr.aria-label]="u.name + ', ' + u.room"
+                (click)="toggleBuyer(u.id, $event)" (contextmenu)="toggleBuyer(u.id, $event)">
           <app-resident-avatar [resident]="u" [size]="48" />
           <span class="text">
             <span class="name">{{ u.name }}</span>

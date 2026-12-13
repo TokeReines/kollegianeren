@@ -7,9 +7,11 @@ import {MatSort, MatSortModule} from '@angular/material/sort';
 import {MatTableDataSource, MatTableModule} from '@angular/material/table';
 import {Purchase, canTakeBack} from '../../../interfaces/purchase';
 import {isBillLine} from '../../../interfaces/meal';
+import {isGuestMove, isGuestPurchase} from '../../../interfaces/party';
 import {millis} from '../../../time';
 import {AuthService} from '../../../services/auth.service';
 import {Notify} from '../../../services/notify.service';
+import {PartyService} from '../../../services/party.service';
 import {ProductService} from '../../../services/product.service';
 import {PurchaseService} from '../../../services/purchase.service';
 import {TranslateService} from '../../../services/translate.service';
@@ -40,6 +42,7 @@ export class HistoryBottomSheetComponent {
 
   private readonly purchases = toSignal(this.purchaseService.newest(), {initialValue: []});
   private readonly productService = inject(ProductService);
+  private readonly parties = inject(PartyService).parties;
   // The same query as the buy page, so opening the sheet reads nothing more.
   private readonly products = toSignal(this.productService.listActive(), {initialValue: []});
   private readonly sort = viewChild.required(MatSort);
@@ -60,7 +63,7 @@ export class HistoryBottomSheetComponent {
       switch (column) {
         case 'timestamp': return millis(p.timestamp);
         case 'name': return sortValue(p.productName);
-        case 'user': return sortValue(p.userName);
+        case 'user': return sortValue(this.buyer(p));
         default: return Number(p[column as 'amount' | 'price']) || 0;
       }
     };
@@ -70,11 +73,24 @@ export class HistoryBottomSheetComponent {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  // A food club bill line is only taken back with the whole bill, from the dinner.
+  // A food club bill line is only taken back with the whole bill, from the dinner; a party guest
+  // moved to the host's bill only on the party.
   protected readonly isBillLine = isBillLine;
+  protected readonly isGuestMove = isGuestMove;
+
+  // The party a guest's purchase belongs to, while it is still there (a closed party is deleted).
+  private partyOf(p: Purchase) {
+    return isGuestPurchase(p) ? this.parties().find(x => x.id === p.party && !!p.guest && p.guest in (x.guests ?? {})) : undefined;
+  }
+
+  // A guest's purchase says "Gæster": the guest's own name while the party is there.
+  protected buyer(p: Purchase): string {
+    const guest = p.guest ? this.partyOf(p)?.guests[p.guest] : undefined;
+    return guest ? `${guest.name} (${this.i18n.t('PARTY_GUEST')})` : p.userName;
+  }
 
   protected canUndo(p: Purchase): boolean {
-    if (isBillLine(p)) {
+    if (isBillLine(p) || isGuestMove(p)) {
       return false;
     }
     return canTakeBack(millis(p.timestamp) || Date.now(), this.now(), this.canManage());
@@ -83,7 +99,7 @@ export class HistoryBottomSheetComponent {
   protected async remove(p: Purchase) {
     const t = (k: string) => this.i18n.t(k);
     const ok = await this.confirm.ask({
-      title: t('HISTORY_UNDO_TITLE'), message: `${p.amount} × ${p.productName}, ${p.userName}`,
+      title: t('HISTORY_UNDO_TITLE'), message: `${p.amount} × ${p.productName}, ${this.buyer(p)}`,
       confirm: t('HISTORY_UNDO_CONFIRM'), cancel: t('HISTORY_KEEP'),
     });
     if (!ok) {
@@ -107,7 +123,7 @@ export class HistoryBottomSheetComponent {
     // A product made inactive since is looked up on its own, so its stock and count still come back.
     const product = this.products().find(x => x.id === p.productId)
       ?? await this.productService.get(p.productId).catch(() => undefined);
-    this.purchaseService.remove(p, product).then(
+    this.purchaseService.remove(p, product, !!this.partyOf(p)).then(
       () => this.notify.info(t('BEERSYSTEM_UNDONE')),
       e => {
         this.removing.update(ids => new Set([...ids].filter(id => id !== p.id)));

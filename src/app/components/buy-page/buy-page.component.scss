@@ -267,6 +267,30 @@
   }
 }
 
+// Guests at a party stand above the residents, under a label each, in the same grid.
+.group {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.guest {
+  border-color: var(--mat-sys-tertiary);
+
+  app-resident-avatar {
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
+  }
+}
+
+// Three buttons by "Varer": on a phone the icons say it.
+@media (max-width: 520px) {
+  .wide {
+    display: none;
+  }
+}
+
 // One row along the bottom: a short confirmation of the last purchase on the left, the basket
 // on the right, so neither ever covers the other.
 .bar {

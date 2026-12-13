@@ -59,11 +59,19 @@ service cloud.firestore {
     function mealBill(d) {
       return d.productId is string && d.productId.matches('madklub-[0-9]{4}-[0-9]{2}-[0-9]{2}');
     }
+    // A party guest moved to the host's bill (PartyService.moveToHost): the amount on the host, and
+    // the same amount off the guests' line as a negative price with 0 units. Only under a party's id.
+    function guestMove(d) {
+      return d.productId is string && d.productId.matches('fest-[A-Za-z0-9]+-[a-z0-9]+');
+    }
     function validPurchase(d) {
-      return d.keys().hasOnly(['amount', 'price', 'productId', 'productName', 'userId', 'userName', 'userRoom', 'timestamp'])
+      return d.keys().hasOnly(['amount', 'price', 'productId', 'productName', 'userId', 'userName', 'userRoom', 'timestamp', 'party', 'guest'])
         && d.keys().hasAll(['amount', 'productId', 'userId', 'timestamp'])
-        && d.amount is int && ((d.amount >= 1 && d.amount <= 200) || (d.amount == 0 && mealBill(d)))
-        && (d.get('price', null) == null || (d.price is number && d.price <= 20000 && (d.price >= 0 || (mealBill(d) && d.price >= -20000))))
+        && d.amount is int && ((d.amount >= 1 && d.amount <= 200) || (d.amount == 0 && (mealBill(d) || guestMove(d))))
+        && (d.get('price', null) == null || (d.price is number && d.price <= 20000
+          && (d.price >= 0 || ((mealBill(d) || guestMove(d)) && d.price >= -20000))))
+        // A party guest's purchase (interfaces/party.ts): on the shared line, with the party and the guest.
+        && ((!('party' in d) && !('guest' in d)) || (d.party is string && d.guest is string && d.userId == 'guests'))
         && d.productId is string && d.userId is string
         && d.get('productName', '') is string && d.get('userName', '') is string
         && (d.get('userRoom', null) == null || d.userRoom is string || d.userRoom is number);
@@ -677,7 +685,9 @@ service cloud.firestore {
       match /purchases/{purchaseId} {
         allow read: if isMember(kid) || viewsResident(kid, resource.data.userId);
         allow create: if isMember(kid) && validPurchase(request.resource.data)
-          && request.resource.data.timestamp == request.time;
+          && request.resource.data.timestamp == request.time
+          // Moving a guest to the host's bill is the treasurer's.
+          && (!guestMove(request.resource.data) || canManage(kid));
         allow update: if canManage(kid) && validPurchase(request.resource.data)
           && request.resource.data.timestamp == resource.data.timestamp;
         // With a note in removed/ in the same batch, so Regnskab's nightly summary can leave it out.
@@ -817,17 +827,44 @@ service cloud.firestore {
         allow delete: if canManage(kid) || (isMember(kid) && request.time < resource.data.to);
       }
 
+      // A party with guests (interfaces/party.ts). Any of the kitchen's logins makes one, adds and
+      // removes guests, changes its times, and moves a guest's count next to a sale (tally, in the
+      // sale's batch). Trusted like the sold counter. Settling (settled) is the managers', and so is
+      // deleting one somebody has bought at.
+      match /parties/{id} {
+        function validParty(d) {
+          return d.keys().hasOnly(['title', 'from', 'to', 'guests', 'tally', 'settled', 'createdAt'])
+            && d.keys().hasAll(['title', 'from', 'to', 'guests', 'tally', 'settled', 'createdAt'])
+            && text(d.title, 1, 80)
+            && d.from is timestamp && d.to is timestamp && d.to > d.from
+            && d.to <= d.from + duration.value(72, 'h')
+            && d.guests is map && d.guests.size() <= 60
+            && d.tally is map && d.tally.size() <= 60
+            && d.settled is map && d.settled.size() <= 60
+            && d.createdAt is timestamp;
+        }
+        allow read: if isMember(kid);
+        allow create: if isMember(kid) && validParty(request.resource.data)
+          && request.resource.data.to > request.time
+          && request.resource.data.tally.size() == 0 && request.resource.data.settled.size() == 0
+          && request.resource.data.createdAt == request.time;
+        allow update: if isMember(kid) && validParty(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (!('settled' in request.resource.data.diff(resource.data).affectedKeys()) || canManage(kid));
+        allow delete: if isMember(kid) && (resource.data.tally.size() == 0 || canManage(kid));
+      }
+
       // A resident's own entry, for the self-view link.
       match /users/{userId} {
         allow get: if viewsResident(kid, userId);
       }
 
       // users (residents): every member reads, managers write. Purchases, removed, messages, meals, members,
-      // appVersions, usage, exports and houseBattles are matched above; rules are OR'ed, so they are excluded here or this would bypass them.
+      // appVersions, usage, exports, houseBattles and parties are matched above; rules are OR'ed, so they are excluded here or this would bypass them.
       // {collection}/ first, because {sub=**} alone would also match the kitchen doc itself.
       match /{collection}/{rest=**} {
-        allow read: if isMember(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports', 'houseBattles']);
-        allow write: if canManage(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports', 'houseBattles']);
+        allow read: if isMember(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports', 'houseBattles', 'parties']);
+        allow write: if canManage(kid) && !(collection in ['purchases', 'removed', 'messages', 'members', 'products', 'meals', 'appVersions', 'usage', 'exports', 'houseBattles', 'parties']);
       }
     }
   }

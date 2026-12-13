@@ -21,7 +21,7 @@
 
   <ng-container matColumnDef="user">
     <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ "BEERSYSTEM_PURCHASER" | translate }}</th>
-    <td mat-cell *matCellDef="let purchase">{{ purchase.userName }}</td>
+    <td mat-cell *matCellDef="let purchase">{{ buyer(purchase) }}</td>
   </ng-container>
 
   <ng-container matColumnDef="undo">
@@ -31,6 +31,8 @@
         <button mat-button (click)="remove(purchase)"><mat-icon>undo</mat-icon> {{ "BEERSYSTEM_UNDO" | translate }}</button>
       } @else if (isBillLine(purchase)) {
         <span class="bill-hint">{{ "HISTORY_BILL_HINT" | translate }}</span>
+      } @else if (isGuestMove(purchase)) {
+        <span class="bill-hint">{{ "HISTORY_MOVE_HINT" | translate }}</span>
       }
     </td>
   </ng-container>

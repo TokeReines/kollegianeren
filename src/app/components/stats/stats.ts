@@ -1,6 +1,7 @@
 import {Timestamp} from 'firebase/firestore';
 import {Purchase} from '../../interfaces/purchase';
 import {isBillLine} from '../../interfaces/meal';
+import {isGuestMove} from '../../interfaces/party';
 
 export interface ProductRow { name: string; kr: number; units: number; }
 export interface DayRow { date: Date; kr: number; purchases: number; }
@@ -81,7 +82,7 @@ class Tally {
 
   add(p: Bought) {
     const t = p.timestamp?.toDate?.();
-    if (!t || isBillLine(p)) {
+    if (!t || isBillLine(p) || isGuestMove(p)) {
       return;
     }
     const price = Number(p.price) || 0;
@@ -110,7 +111,7 @@ class Tally {
     let billKr = 0, billUnits = 0;
     for (const [key, [kr, units]] of Object.entries(d.p)) {
       const bar = key.indexOf('|');
-      if (isBillLine({productId: key.slice(0, bar)})) {
+      if (isBillLine({productId: key.slice(0, bar)}) || isGuestMove({productId: key.slice(0, bar)})) {
         billKr += kr;
         billUnits += units;
         continue;

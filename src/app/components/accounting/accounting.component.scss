@@ -177,3 +177,30 @@
     border-top: 1px solid var(--mat-sys-outline-variant);
   }
 }
+
+// The line of party guests is settled on the parties: a note above the table, and a link in its row.
+.guests-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+
+  mat-icon {
+    flex: none;
+    color: var(--mat-sys-tertiary);
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.guests {
+  white-space: nowrap;
+}
