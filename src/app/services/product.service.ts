@@ -1,15 +1,19 @@
 import {Injectable, inject} from '@angular/core';
-import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where} from 'firebase/firestore';
+import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where, writeBatch} from 'firebase/firestore';
 import {Observable} from 'rxjs';
-import {EditableProduct, Product, ProductFields, tidyProductName} from '../interfaces/product';
+import {db} from '../firebase';
+import {EditableProduct, Product, ProductFields, tidyProductName, tracksStock} from '../interfaces/product';
+import {singleStockLogItem} from '../interfaces/stock-log';
 import {AuthService} from './auth.service';
 import {kitchenCollection, watchInKitchen} from './kitchen-data';
+import {StockLogService} from './stock-log.service';
 import {UsageService} from './usage.service';
 
 @Injectable({providedIn: 'root'})
 export class ProductService {
   private readonly usage = inject(UsageService);
   private readonly auth = inject(AuthService);
+  private readonly stockLogs = inject(StockLogService);
 
   private products() {
     return kitchenCollection(this.auth.currentKitchenId, 'products');
@@ -48,13 +52,34 @@ export class ProductService {
   }
 
   // Receiving stock. Sales move stock and the sold counter in PurchaseService.sell.
-  adjustStock(productId: string, delta: number) {
+  // When given the product, atomically increments {stock} and records a 'restock' log entry.
+  adjustStock(product: Product | string, delta: number, note = '') {
     this.usage.act('stock');
-    return updateDoc(doc(this.products(), productId), {stock: increment(delta)});
+    if (typeof product === 'string') {
+      return updateDoc(doc(this.products(), product), {stock: increment(delta)});
+    }
+    if (delta > 0 && tracksStock(product)) {
+      const batch = writeBatch(db);
+      batch.update(doc(this.products(), product.id), {stock: increment(delta)});
+      this.stockLogs.writeSingleStockLog(batch, 'restock', singleStockLogItem(product, product.stock, product.stock + delta), note);
+      return batch.commit();
+    }
+    return updateDoc(doc(this.products(), product.id), {stock: increment(delta)});
   }
 
-  setStock(productId: string, stock: number | null) {
+  // Starts tracking (null -> number), stops tracking (number -> null), or fixes tracked stock.
+  // Fixing an already-tracked product to a new count atomically logs a 'fix' entry.
+  setStock(product: Product | string, stock: number | null, note = '') {
     this.usage.act('stock');
-    return updateDoc(doc(this.products(), productId), {stock});
+    if (typeof product === 'string') {
+      return updateDoc(doc(this.products(), product), {stock});
+    }
+    if (stock !== null && tracksStock(product) && stock !== product.stock) {
+      const batch = writeBatch(db);
+      batch.update(doc(this.products(), product.id), {stock});
+      this.stockLogs.writeSingleStockLog(batch, 'fix', singleStockLogItem(product, product.stock, stock), note);
+      return batch.commit();
+    }
+    return updateDoc(doc(this.products(), product.id), {stock});
   }
 }

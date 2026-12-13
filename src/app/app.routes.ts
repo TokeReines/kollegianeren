@@ -18,6 +18,7 @@ export const routes: Routes = [
     children: [
       {path: '', component: BuyPageComponent},
       {path: 'products', canActivate: [manageGuard], loadComponent: () => import('./components/products/products.component').then(m => m.ProductsComponent)},
+      {path: 'inventory', canActivate: [manageGuard], loadComponent: () => import('./components/inventory/inventory.component').then(m => m.InventoryComponent)},
       {path: 'users', canActivate: [manageGuard], loadComponent: () => import('./components/users/users.component').then(m => m.UsersComponent)},
       {path: 'accounting', canActivate: [manageGuard], loadComponent: () => import('./components/accounting/accounting.component').then(m => m.AccountingComponent)},
       {path: 'access', canActivate: [manageGuard], loadComponent: () => import('./components/access/access.component').then(m => m.AccessComponent)},

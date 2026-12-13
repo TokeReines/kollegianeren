@@ -595,3 +595,70 @@ test('seen: a kitchen stamps Aktuelt and Forslag apart and closes notices one by
   await assertFails(setDoc(mine, { other: true }, { merge: true }));
   await assertFails(setDoc(doc(asKitchen(A), 'seen', B), { dismissed: [] }, { merge: true }));
 });
+
+// Stock inventory and discrepancy logs (StockLogService): immutable audit trail, managers only.
+test('stockLogs: owners and treasurers create and read, never edit or delete; tablets and bad shapes denied', async () => {
+  const item = (delta = -2) => ({
+    productId: 'p1', productName: 'Beer', expected: 20, actual: 20 + delta, delta, unitPrice: 5, unitCost: 3,
+  });
+  const entry = (by, extra = {}) => ({
+    kind: 'count', at: serverTimestamp(), by, byEmail: `${by}@test`, note: 'Monthly count',
+    items: [item(-2)], totalDeltaUnits: -2, totalDiffCost: -6, totalDiffSell: -10, ...extra,
+  });
+
+  const owner = asKitchen(A);
+  const col = db => collection(db, 'kitchens', A, 'stockLogs');
+
+  // Owner creates and reads, including an atomic batch with a product stock update.
+  await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'kitchens', A, 'products', 'p1'), { stock: 20 }));
+  const batch = writeBatch(owner);
+  const logRef = doc(col(owner));
+  batch.update(doc(owner, 'kitchens', A, 'products', 'p1'), { stock: 18 });
+  batch.set(logRef, entry(A));
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDocs(query(col(owner), orderBy('at', 'desc'), limit(50))));
+  await assertSucceeds(addDoc(col(owner), entry(A, { kind: 'restock', byEmail: null, note: '', items: [item(24)], totalDeltaUnits: 24, totalDiffCost: 72, totalDiffSell: 120 })));
+  await assertSucceeds(addDoc(col(owner), entry(A, { kind: 'fix' })));
+
+  // Immutable: even owner cannot update or delete.
+  await assertFails(updateDoc(logRef, { note: 'edited' }));
+  await assertFails(deleteDoc(logRef));
+
+  // Treasurer can create and read, cannot edit or delete.
+  await seedInvite('t-tre', { ...unused(), role: 'treasurer' });
+  await redeem('tre', 't-tre', A, 'treasurer');
+  const tre = asKitchen('tre');
+  const treRef = await assertSucceeds(addDoc(col(tre), entry('tre')));
+  await assertSucceeds(getDocs(col(tre)));
+  await assertFails(updateDoc(treRef, { note: 'edited' }));
+  await assertFails(deleteDoc(treRef));
+
+  // Tablet, other kitchen, unauthenticated, and collection-group queries are all denied.
+  await seedInvite('t-tab', unused());
+  await redeem('tab', 't-tab', A, 'tablet');
+  const tab = asKitchen('tab');
+  await assertFails(getDocs(col(tab)));
+  await assertFails(addDoc(col(tab), entry('tab')));
+  await assertFails(getDocs(col(asKitchen(B))));
+  await assertFails(addDoc(col(asKitchen(B)), entry(B)));
+  await assertFails(getDocs(col(anon())));
+  await assertFails(addDoc(col(anon()), entry('anon')));
+  await assertFails(getDocs(collectionGroup(owner, 'stockLogs')));
+
+  // Shape validation: bad kind, forged by, spoofed at, empty/oversized items, oversized note/email, extra/missing keys, bad totals.
+  await assertFails(addDoc(col(owner), entry(A, { kind: 'sale' })));
+  await assertFails(addDoc(col(owner), entry('someoneElse')));
+  await assertFails(addDoc(col(owner), entry(A, { at: Timestamp.fromDate(new Date('2026-01-01T00:00:00Z')) })));
+  await assertFails(addDoc(col(owner), entry(A, { items: [] })));
+  await assertFails(addDoc(col(owner), entry(A, { items: Array.from({ length: 151 }, () => item(-1)) })));
+  await assertFails(addDoc(col(owner), entry(A, { note: 'x'.repeat(301) })));
+  await assertFails(addDoc(col(owner), entry(A, { note: null })));
+  await assertFails(addDoc(col(owner), entry(A, { byEmail: 'x'.repeat(201) })));
+  await assertFails(addDoc(col(owner), entry(A, { extra: true })));
+  const { note: _omitted, ...missingNote } = entry(A);
+  await assertFails(addDoc(col(owner), missingNote));
+  await assertFails(addDoc(col(owner), entry(A, { totalDeltaUnits: 1.5 })));
+  await assertFails(addDoc(col(owner), entry(A, { totalDeltaUnits: 100001 })));
+  await assertFails(addDoc(col(owner), entry(A, { totalDiffCost: 1000001 })));
+  await assertFails(addDoc(col(owner), entry(A, { totalDiffSell: -1000001 })));
+});

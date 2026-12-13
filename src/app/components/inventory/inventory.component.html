@@ -1,0 +1,456 @@
+<div class="page">
+  <h1>{{ "INVENTORY_TITLE" | translate }}</h1>
+
+  @if (!trackedProducts().length) {
+    <mat-card appearance="outlined" class="empty-card">
+      <div class="empty-body">
+        <mat-icon class="empty-icon" aria-hidden="true">inventory_2</mat-icon>
+        <div>
+          <h2>{{ "INVENTORY_EMPTY_TITLE" | translate }}</h2>
+          <p>{{ "INVENTORY_EMPTY_HINT" | translate }}</p>
+          <a mat-flat-button routerLink="/products">{{ "INVENTORY_GO_PRODUCTS" | translate }}</a>
+        </div>
+      </div>
+    </mat-card>
+  }
+
+  @if (trackedProducts().length || logs().length) {
+    <mat-tab-group [selectedIndex]="activeTab()" (selectedIndexChange)="activeTab.set($event)" mat-stretch-tabs="false" animationDuration="0ms">
+      <!-- Tab 1: Physical count -->
+      <mat-tab [label]="'INVENTORY_TAB_COUNT' | translate">
+        <div class="tab-body col g12">
+          @if (!trackedProducts().length) {
+            <p class="empty">{{ "INVENTORY_EMPTY_HINT" | translate }}</p>
+          } @else {
+            @if (hasAnyCountDraft()) {
+              <div class="row">
+                <span class="pill draft">
+                  <mat-icon class="ico-sm" aria-hidden="true">edit_note</mat-icon>
+                  {{ "INVENTORY_DRAFT_SAVED" | translate }}
+                </span>
+              </div>
+            }
+
+            <div class="col g8">
+              @for (row of countRows(); track row.product.id) {
+                <div class="item-row" [class.counted]="row.actual !== null" [class.changed]="row.delta !== null && row.delta !== 0">
+                  <div class="row between g8">
+                    <div class="product-info">
+                      <app-product-picture [product]="row.product" [size]="44" />
+                      <div class="product-meta">
+                        <div class="product-name">{{ row.product.name }}</div>
+                        <div class="body-sm tnums">
+                          <span [class.neg]="row.lowStock">{{ "INVENTORY_EXPECTED" | translate }} {{ row.product.stock }}</span>
+                          @if (!row.product.active) {
+                            <span> · {{ "INVENTORY_NOT_IN_FRIDGE" | translate }}</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="row-controls row g8">
+                      @if (row.invalid) {
+                        <span class="status-badge neg">{{ "PRODUCTS_STOCK_WHOLE" | translate }}</span>
+                      } @else if (row.delta !== null) {
+                        @if (row.delta === 0) {
+                          <mat-icon class="ok-ico" [matTooltip]="'0 ' + ('PIECES' | translate)">check_circle</mat-icon>
+                        } @else {
+                          <span class="status-badge tnums" [class.neg]="row.delta < 0" [class.pos]="row.delta > 0">
+                            {{ signedUnits(row.delta) }} ({{ signedKr(row.diffCost) }})
+                          </span>
+                        }
+                      }
+
+                      <mat-form-field appearance="outline" class="qty-field">
+                        <mat-label>{{ "INVENTORY_ACTUAL" | translate }}</mat-label>
+                        <input matInput #countInput type="number" inputmode="numeric" min="0" step="1"
+                               [placeholder]="'' + row.product.stock"
+                               [value]="row.raw" (input)="setCountRaw(row.product.id, countInput.value)" autocomplete="off">
+                      </mat-form-field>
+
+                      <button mat-icon-button type="button" class="pack-icon" [class.active]="row.packOpen"
+                              (click)="togglePackHelper(row.product.id)"
+                              [attr.aria-expanded]="row.packOpen"
+                              [attr.aria-label]="'INVENTORY_PACK_HELPER_TIP' | translate"
+                              [matTooltip]="'INVENTORY_PACK_HELPER_TIP' | translate">
+                        <mat-icon>grid_view</mat-icon>
+                      </button>
+                    </div>
+                  </div>
+
+                  @if (row.packOpen) {
+                    <div class="pack-panel col g8">
+                      <div class="row g6">
+                        <span class="body-sm">{{ "INVENTORY_QUICK_ADD" | translate }}</span>
+                        @for (n of countQuickAdds; track n) {
+                          <button type="button" class="chip-btn tnums" (click)="addCountQuick(row.product.id, n)">+{{ n }}</button>
+                        }
+                      </div>
+                      <div class="row g8">
+                        <mat-form-field appearance="outline" class="mini-field">
+                          <mat-label>{{ "INVENTORY_CRATES" | translate }}</mat-label>
+                          <input matInput #cratesInput type="number" inputmode="numeric" min="0" step="1"
+                                 [value]="row.pack.cratesRaw" (input)="setPackCrates(row.product.id, cratesInput.value)" autocomplete="off">
+                        </mat-form-field>
+                        <span class="sub-num" aria-hidden="true">×</span>
+                        <div class="row g6" role="group" [attr.aria-label]="'INVENTORY_PACK_SIZE' | translate">
+                          @for (size of packSizes; track size) {
+                            <button type="button" class="chip-btn tnums" [class.selected]="row.pack.packSize === size"
+                                    (click)="setPackSize(row.product.id, size)">{{ size }}</button>
+                          }
+                        </div>
+                        <span class="sub-num" aria-hidden="true">+</span>
+                        <mat-form-field appearance="outline" class="mini-field">
+                          <mat-label>{{ "INVENTORY_LOOSE" | translate }}</mat-label>
+                          <input matInput #looseInput type="number" inputmode="numeric" min="0" step="1"
+                                 [value]="row.pack.looseRaw" (input)="setPackLoose(row.product.id, looseInput.value)" autocomplete="off">
+                        </mat-form-field>
+                        @if (row.packTotal !== null) {
+                          <span class="sub-num tnums">= <b>{{ row.packTotal }}</b> {{ "PIECES" | translate }}</span>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </mat-tab>
+
+      <!-- Tab 2: Restock -->
+      <mat-tab [label]="'INVENTORY_TAB_RESTOCK' | translate">
+        <div class="tab-body col g12">
+          @if (!trackedProducts().length) {
+            <p class="empty">{{ "INVENTORY_EMPTY_HINT" | translate }}</p>
+          } @else {
+            @if (hasAnyRestockDraft()) {
+              <div class="row">
+                <span class="pill draft">
+                  <mat-icon class="ico-sm" aria-hidden="true">edit_note</mat-icon>
+                  {{ "INVENTORY_DRAFT_SAVED" | translate }}
+                </span>
+              </div>
+            }
+
+            <div class="col g8">
+              @for (row of restockRows(); track row.product.id) {
+                <div class="item-row" [class.counted]="row.nextStock !== null" [class.changed]="row.nextStock !== null">
+                  <div class="row between g8">
+                    <div class="product-info">
+                      <app-product-picture [product]="row.product" [size]="44" />
+                      <div class="product-meta">
+                        <div class="product-name">{{ row.product.name }}</div>
+                        <div class="row g6 tnums">
+                          @if (row.nextStock !== null && row.add !== null) {
+                            <span class="pill preview">+{{ row.add }}</span>
+                            <span class="body-sm">
+                              {{ row.product.stock }}
+                              <mat-icon class="ico-sm inline-ico" aria-hidden="true">arrow_forward</mat-icon>
+                              <b>{{ row.nextStock }}</b>
+                            </span>
+                          } @else {
+                            <span class="body-sm" [class.neg]="row.lowStock">
+                              {{ "INVENTORY_NOW" | translate }}: {{ row.product.stock }}
+                            </span>
+                          }
+                          @if (!row.product.active) {
+                            <span class="body-sm">· {{ "INVENTORY_NOT_IN_FRIDGE" | translate }}</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="restock-controls row g8">
+                      <div class="row g6">
+                        @for (n of restockQuickAdds; track n) {
+                          <button type="button" class="chip-btn tnums" (click)="addRestockQuick(row.product.id, n)">+{{ n }}</button>
+                        }
+                      </div>
+                      <mat-form-field appearance="outline" class="restock-field">
+                        <mat-label>{{ "INVENTORY_RECEIVED" | translate }}</mat-label>
+                        <input matInput #restockInput type="number" inputmode="numeric" min="0" step="1"
+                               [value]="row.raw" (input)="setRestockRaw(row.product.id, restockInput.value)" autocomplete="off">
+                      </mat-form-field>
+                    </div>
+                  </div>
+                  @if (row.invalid) {
+                    <p class="err-txt">{{ "INVENTORY_RESTOCK_WHOLE" | translate }}</p>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </mat-tab>
+
+      <!-- Tab 3: Discrepancies -->
+      <mat-tab [label]="'INVENTORY_TAB_HISTORY' | translate">
+        <div class="tab-body col g12">
+          <!-- Top Card: Discrepancies over time -->
+          <mat-card appearance="outlined" class="col g12">
+            <div class="row between g8">
+              <h2 class="sec-title">{{ "INVENTORY_TIMELINE_TITLE" | translate }}</h2>
+              <div class="row g8">
+                <mat-button-toggle-group [value]="chartMetric()" (change)="chartMetric.set($event.value)"
+                                         hideSingleSelectionIndicator [attr.aria-label]="'INVENTORY_METRIC' | translate">
+                  <mat-button-toggle value="kr">{{ "INVENTORY_METRIC_KR" | translate }}</mat-button-toggle>
+                  <mat-button-toggle value="units">{{ "PIECES" | translate }}</mat-button-toggle>
+                </mat-button-toggle-group>
+
+                @if (discrepancies().length) {
+                  <mat-form-field appearance="outline" class="product-select">
+                    <mat-label>{{ "INVENTORY_PRODUCT_FILTER" | translate }}</mat-label>
+                    <mat-select [value]="activeProductId()" (selectionChange)="selectedProductId.set($event.value)">
+                      <mat-option [value]="null">{{ "INVENTORY_ALL_PRODUCTS" | translate }}</mat-option>
+                      @for (d of discrepancies(); track d.productId) {
+                        <mat-option [value]="d.productId">{{ d.productName }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                }
+              </div>
+            </div>
+
+            @let chart = timelineChart();
+            @if (chart.points.length) {
+              <svg class="trend-svg tnums" viewBox="0 0 600 206" role="img" [attr.aria-label]="'INVENTORY_TIMELINE_TITLE' | translate">
+                <line class="axis-zero" x1="56" x2="584" [attr.y1]="chart.zeroY" [attr.y2]="chart.zeroY" />
+                <text class="axis-text" x="50" [attr.y]="chart.zeroY + 4" text-anchor="end">0</text>
+                @if (chart.showMaxLabel) {
+                  <text class="axis-text" x="50" y="20" text-anchor="end">{{ chart.yMaxLabel }}</text>
+                }
+                @if (chart.showMinLabel) {
+                  <text class="axis-text" x="50" y="178" text-anchor="end">{{ chart.yMinLabel }}</text>
+                }
+
+                @for (pt of chart.points; track pt.id) {
+                  <rect class="bar"
+                        [class.neg]="pt.eventVal < 0"
+                        [class.pos]="pt.eventVal > 0"
+                        [attr.x]="pt.barX"
+                        [attr.y]="pt.barY"
+                        [attr.width]="pt.barW"
+                        [attr.height]="pt.barH"
+                        rx="3" />
+                }
+
+                @if (chart.points.length > 1) {
+                  <polyline class="cum-line" [attr.points]="chart.polyline" />
+                }
+
+                @for (pt of chart.points; track pt.id) {
+                  <circle class="cum-dot"
+                          [class.neg]="pt.cumVal < 0"
+                          [class.pos]="pt.cumVal > 0"
+                          [attr.cx]="pt.cx"
+                          [attr.cy]="pt.cumY"
+                          r="4.5" />
+                  <circle class="hit-dot"
+                          [attr.cx]="pt.cx"
+                          [attr.cy]="pt.cumY"
+                          r="16"
+                          [matTooltip]="pt.tooltip" />
+                  @if (pt.showLabel) {
+                    <text class="axis-text" [attr.x]="pt.cx" y="198" text-anchor="middle">{{ pt.xLabel }}</text>
+                  }
+                }
+              </svg>
+              <div class="row g12">
+                <span class="legend-item"><span class="swatch neg"></span>{{ "INVENTORY_LEGEND_MISSING" | translate }}</span>
+                <span class="legend-item"><span class="swatch pos"></span>{{ "INVENTORY_LEGEND_SURPLUS" | translate }}</span>
+                <span class="legend-item"><span class="swatch line"></span>{{ "INVENTORY_LEGEND_CUMULATIVE" | translate }}</span>
+              </div>
+            } @else {
+              <p class="empty compact">{{ "INVENTORY_NO_DISCREPANCIES" | translate }}</p>
+            }
+          </mat-card>
+
+          <!-- Middle Card: Cumulative discrepancy by product (clickable horizontal bars) -->
+          <mat-card appearance="outlined" class="col g8">
+            @let dt = discrepancyTotals();
+            <div class="row between g8">
+              <h2 class="sec-title">{{ "INVENTORY_DISCREPANCY_SUMMARY" | translate }}</h2>
+              <div class="row g8 tnums">
+                @if (discrepancies().length) {
+                  <span class="title-sm" [class.neg]="dt.cost < 0" [class.pos]="dt.cost > 0">
+                    {{ signedUnits(dt.units) }} {{ "PIECES" | translate }} · {{ signedKr(dt.cost) }}
+                  </span>
+                }
+                @if (activeProductId()) {
+                  <button mat-button type="button" (click)="selectedProductId.set(null)">
+                    {{ "INVENTORY_SHOW_ALL" | translate }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (discrepancies().length) {
+              <div class="col g6">
+                @for (d of discrepancies(); track d.productId) {
+                  <button type="button" class="hbar-btn"
+                          [class.selected]="activeProductId() === d.productId"
+                          (click)="toggleProductFilter(d.productId)"
+                          [matTooltip]="entriesCountLabel(d.adjustments)">
+                    <span class="hbar-name">{{ d.productName }}</span>
+                    <span class="hbar-track">
+                      <span class="hbar-fill"
+                            [class.neg]="d.netDiffCost < 0 || (d.netDiffCost === 0 && d.netDeltaUnits < 0)"
+                            [class.pos]="d.netDiffCost > 0 || (d.netDiffCost === 0 && d.netDeltaUnits > 0)"
+                            [style.width.%]="productBarWidth(d)"></span>
+                    </span>
+                    <span class="hbar-stats tnums">
+                      <span class="title-sm" [class.neg]="d.netDeltaUnits < 0" [class.pos]="d.netDeltaUnits > 0">
+                        {{ signedUnits(d.netDeltaUnits) }} {{ "PIECES" | translate }}
+                      </span>
+                      <span [class.neg]="d.netDiffCost < 0" [class.pos]="d.netDiffCost > 0">
+                        {{ signedKr(d.netDiffCost) }}
+                      </span>
+                      <span class="body-sm">{{ d.adjustments }}×</span>
+                    </span>
+                  </button>
+                }
+              </div>
+            } @else {
+              <p class="empty compact">{{ "INVENTORY_NO_DISCREPANCIES" | translate }}</p>
+            }
+          </mat-card>
+
+          <!-- Bottom Section: Chronological log with wrapping filter pills -->
+          <div class="row between g8">
+            <div class="row g6" role="group" [attr.aria-label]="'INVENTORY_FILTER_KIND' | translate">
+              @for (f of logKindFilters; track f) {
+                <button type="button" class="chip-btn" [class.selected]="logKindFilter() === f"
+                        (click)="logKindFilter.set(f)">{{ filterKindLabel(f) }}</button>
+              }
+            </div>
+            <button mat-stroked-button type="button" (click)="exportCsv()" [disabled]="!filteredLogs().length">
+              <mat-icon>download</mat-icon> {{ "INVENTORY_EXPORT_CSV" | translate }}
+            </button>
+          </div>
+
+          @if (filteredLogs().length) {
+            <mat-accordion multi class="col g8">
+              @for (log of filteredLogs(); track log.id) {
+                <mat-expansion-panel class="log-panel">
+                  <mat-expansion-panel-header>
+                    <div class="log-header row between g8">
+                      <div class="row g8">
+                        <span [class]="'kind-badge kind-' + log.kind">{{ kindLabel(log.kind) }}</span>
+                        <span class="title-sm tnums">
+                          @if (millis(log.at)) { {{ millis(log.at) | date:'d. MMM y HH:mm' }} } @else { {{ "INVENTORY_JUST_NOW" | translate }} }
+                        </span>
+                        <span class="body-sm">{{ logActor(log) }}</span>
+                        @if (log.note) {
+                          <span class="body-sm log-note-preview">{{ log.note }}</span>
+                        }
+                      </div>
+                      <div class="row g8 tnums">
+                        <span class="title-sm" [class.neg]="log.totalDeltaUnits < 0" [class.pos]="log.totalDeltaUnits > 0">
+                          {{ signedUnits(log.totalDeltaUnits) }} {{ "PIECES" | translate }}
+                        </span>
+                        <span class="body-sm" [class.neg]="log.totalDiffCost < 0" [class.pos]="log.totalDiffCost > 0">
+                          {{ signedKr(log.totalDiffCost) }}
+                        </span>
+                      </div>
+                    </div>
+                  </mat-expansion-panel-header>
+
+                  @if (log.note) {
+                    <p class="log-note">{{ log.note }}</p>
+                  }
+                  <div class="table-scroll">
+                    <table class="data-table tnums">
+                      <thead>
+                        <tr>
+                          <th>{{ "INVENTORY_COL_PRODUCT" | translate }}</th>
+                          <th class="num">{{ "INVENTORY_COL_EXPECTED" | translate }}</th>
+                          <th class="num">{{ (log.kind === 'restock' ? "INVENTORY_COL_NEW" : "INVENTORY_COL_ACTUAL") | translate }}</th>
+                          <th class="num">{{ "INVENTORY_COL_DELTA" | translate }}</th>
+                          <th class="num">{{ "INVENTORY_COL_KR" | translate }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (item of log.items; track item.productId) {
+                          <tr>
+                            <td>{{ item.productName }}</td>
+                            <td class="num">{{ item.expected }}</td>
+                            <td class="num">{{ item.actual }}</td>
+                            <td class="num" [class.neg]="item.delta < 0" [class.pos]="item.delta > 0">
+                              {{ signedUnits(item.delta) }}
+                            </td>
+                            <td class="num" [class.neg]="itemCostDiff(item) < 0" [class.pos]="itemCostDiff(item) > 0">
+                              {{ signedKr(itemCostDiff(item)) }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </mat-expansion-panel>
+              }
+            </mat-accordion>
+          } @else {
+            <p class="empty">{{ "INVENTORY_LOGS_EMPTY" | translate }}</p>
+          }
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+
+    @if (activeTab() === 0 && trackedProducts().length && hasAnyCountDraft()) {
+      @let s = countSummary();
+      <div class="sticky-bar col g8">
+        <div class="row between g8 tnums">
+          <span class="title-sm">{{ countedShortLabel() }}</span>
+          <span class="title-sm" [class.neg]="s.totalDeltaUnits < 0" [class.pos]="s.totalDeltaUnits > 0">
+            {{ signedUnits(s.totalDeltaUnits) }} {{ "PIECES" | translate }} ({{ signedKr(s.totalDiffCost) }})
+          </span>
+        </div>
+        <div class="row g8">
+          <mat-form-field appearance="outline" class="note-field">
+            <mat-label>{{ "INVENTORY_NOTE" | translate }}</mat-label>
+            <input matInput #countNoteInput [value]="countNote()" (input)="countNote.set(countNoteInput.value)"
+                   [placeholder]="'INVENTORY_NOTE_PLACEHOLDER' | translate" [attr.maxlength]="noteMax" autocomplete="off">
+          </mat-form-field>
+          <button mat-button type="button" (click)="clearCountDraft()">{{ "INVENTORY_CLEAR" | translate }}</button>
+          <button mat-flat-button type="button" class="commit-btn" (click)="saveCount()" [disabled]="!canSaveCount()">
+            <mat-icon>fact_check</mat-icon> {{ "INVENTORY_SAVE_COUNT" | translate }}
+          </button>
+        </div>
+        @if (countTooMany()) {
+          <p class="err-txt">{{ tooManyItemsText() }}</p>
+        }
+      </div>
+    }
+
+    @if (activeTab() === 1 && trackedProducts().length && hasAnyRestockDraft()) {
+      <div class="sticky-bar col g8">
+        @if (restockItems().length) {
+          <div class="row g6">
+            @for (item of restockItems(); track item.productId) {
+              <button type="button" class="tray-chip tnums" (click)="clearRestockItem(item.productId)"
+                      [matTooltip]="'INVENTORY_REMOVE_ITEM' | translate">
+                <span>{{ item.productName }} +{{ item.delta }}</span>
+                <mat-icon class="ico-sm" aria-hidden="true">close</mat-icon>
+              </button>
+            }
+          </div>
+        }
+        <div class="row g8">
+          <mat-form-field appearance="outline" class="note-field">
+            <mat-label>{{ "INVENTORY_NOTE" | translate }}</mat-label>
+            <input matInput #restockNoteInput [value]="restockNote()" (input)="restockNote.set(restockNoteInput.value)"
+                   [placeholder]="'INVENTORY_RESTOCK_NOTE_PLACEHOLDER' | translate" [attr.maxlength]="noteMax" autocomplete="off">
+          </mat-form-field>
+          <button mat-button type="button" (click)="clearRestockDraft()">{{ "INVENTORY_CLEAR" | translate }}</button>
+          <button mat-flat-button type="button" class="commit-btn" (click)="saveRestock()" [disabled]="!canSaveRestock()">
+            <mat-icon>add_shopping_cart</mat-icon> {{ restockCtaLabel() }}
+          </button>
+        </div>
+        @if (restockTooMany()) {
+          <p class="err-txt">{{ tooManyItemsText() }}</p>
+        }
+      </div>
+    }
+  }
+</div>

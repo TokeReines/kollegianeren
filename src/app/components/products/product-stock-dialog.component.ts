@@ -101,13 +101,13 @@ export class ProductStockDialogComponent {
 
   protected track() {
     if (this.whole(this.startInput())) {
-      this.productService.setStock(this.product.id, Number(this.startInput())).catch(this.notify.error);
+      this.productService.setStock(this.live(), Number(this.startInput())).catch(this.notify.error);
     }
   }
 
   protected receive() {
     if (this.whole(this.receiveInput(), 1)) {
-      this.productService.adjustStock(this.product.id, Number(this.receiveInput())).catch(this.notify.error);
+      this.productService.adjustStock(this.live(), Number(this.receiveInput())).catch(this.notify.error);
       this.receiveInput.set(null);
       this.fixInput.set(undefined);
     }
@@ -116,7 +116,7 @@ export class ProductStockDialogComponent {
   protected fix() {
     const n = this.fixValue();
     if (this.whole(n)) {
-      this.productService.setStock(this.product.id, Number(n)).catch(this.notify.error);
+      this.productService.setStock(this.live(), Number(n)).catch(this.notify.error);
       this.fixInput.set(undefined);
     }
   }
@@ -124,7 +124,7 @@ export class ProductStockDialogComponent {
   protected async stopTracking() {
     const t = (k: string) => this.i18n.t(k);
     if (await this.confirm.ask({title: `${t('PRODUCTS_STOCK_STOP')} ${this.product.name}?`, confirm: t('PRODUCTS_STOCK_STOP_OK')})) {
-      this.productService.setStock(this.product.id, null).catch(this.notify.error);
+      this.productService.setStock(this.live(), null).catch(this.notify.error);
     }
   }
 }

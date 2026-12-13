@@ -43,6 +43,7 @@ export class NavigationComponent {
     return [
       {path: '/', icon: 'sports_bar', label: 'MENU_BEERSYSTEM', exact: true},
       ...(manage ? [{path: '/products', icon: 'inventory_2', label: 'MENU_PRODUCTS'}] : []),
+      ...(manage ? [{path: '/inventory', icon: 'fact_check', label: 'MENU_INVENTORY'}] : []),
       {path: '/food-club', icon: 'restaurant', label: 'MENU_FOOD_CLUB'},
       ...(manage ? [{path: '/users', icon: 'people', label: 'MENU_RESIDENTS'}] : []),
       {path: '/kollegiet', icon: 'groups', label: 'MENU_KOLLEGIET', badge: this.notices.kollegietBadge()},
