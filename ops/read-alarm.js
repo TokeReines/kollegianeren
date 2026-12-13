@@ -7,6 +7,9 @@
 //   1,500, and the night of 22 November read 7,000 to 9,500 an hour while every tablet stood idle).
 //   The rate warning comes at most every three hours. On tokeserver, set QUOTA_PROJECT (lib/quota.js):
 //   Monitoring refuses a service account on the Spark plan otherwise.
+//   The rate counts only reads in the current quota day, as an hourly pace, and not in its first
+//   20 minutes: the backup reads about 6,000 just before the reset, from the old day's quota, and
+//   the run at 09:00 used to call that "fast" with 0 of 50,000 used.
 // - Without Monitoring: one read as a probe; if Firestore says the quota is used up, a note
 //   straight away.
 //
@@ -23,6 +26,14 @@ const { projectId, db, accessToken } = init(args.project);
 const THRESHOLDS = String(args.at || '25000,35000,45000').split(',').map(Number).sort((a, b) => a - b);
 const RATE = +(args.rate || 4000);
 const RATE_EVERY_MS = 3 * 3600e3;
+const RATE_MIN_MINUTES = 20;
+
+// The window for the rate: the last hour, but not before the quota day began. Null while the day
+// is too young to tell.
+function rateWindow(now, dayStart) {
+  const minutes = Math.min(60, (now - dayStart) / 60e3);
+  return minutes >= RATE_MIN_MINUTES ? minutes : null;
+}
 const STATE = args.state;
 const fmt = n => n.toLocaleString('da-DK');
 
@@ -39,19 +50,20 @@ async function warn(title, message) {
   const reads = await usedToday(accessToken, projectId).catch(e => (console.error(`  Monitoring: ${e.message.slice(0, 120)}`), null));
   let due = [];
   if (reads != null) {
-    const lastHour = await usedRecently(accessToken, projectId, 60);
+    const minutes = rateWindow(Date.now(), pacificMidnight().getTime());
+    const lastHour = minutes ? Math.round(await usedRecently(accessToken, projectId, minutes) * 60 / minutes) : 0;
     due = THRESHOLDS.filter(t => reads >= t && !warned.includes(t));
     const racing = lastHour > RATE && Date.now() - rateAt > RATE_EVERY_MS;
-    console.log(`${new Date().toISOString()} ${projectId}: ${reads} reads today, ${lastHour} the last hour (cap ${SPARK.reads})`
+    console.log(`${new Date().toISOString()} ${projectId}: ${reads} reads today, ${minutes ? `${lastHour} an hour the last ${Math.round(minutes)} min` : 'pace not yet (quota day just began)'} (cap ${SPARK.reads})`
       + `${due.length ? `, warning at ${due.at(-1)}` : ''}${racing ? ', warning: fast' : ''}`);
     const hoursLeft = racing ? Math.max(0, Math.floor((SPARK.reads - reads) / lastHour)) : null;
     if (racing) {
       rateAt = Date.now();
-      await warn(`Kollegianeren læser hurtigt: ${fmt(lastHour)} den sidste time.`,
+      await warn(`Kollegianeren læser hurtigt: ${fmt(lastHour)} i timen.`,
         `${fmt(reads)} af ${fmt(SPARK.reads)} brugt i dag; i det tempo er resten væk om ca. ${hoursLeft} t. Nulstilles kl. 9.`);
     } else if (due.length) {
       await warn(`Kollegianeren: ${fmt(reads)} af ${fmt(SPARK.reads)} læsninger brugt i dag.`,
-        `${fmt(lastHour)} den sidste time. Ved grænsen kan tabletterne ikke hente data før kl. 9.`);
+        `${fmt(lastHour)} i timen lige nu. Ved grænsen kan tabletterne ikke hente data før kl. 9.`);
     }
   } else {
     // No Monitoring: is the quota used up? One read tells.
