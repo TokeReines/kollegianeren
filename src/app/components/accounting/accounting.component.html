@@ -21,7 +21,7 @@
   @let a = accounts();
   <div class="tiles">
     <div class="tile"><div class="value">{{ a.sums.total | number:'1.2-2' }} kr.</div><div class="label">{{ "ACCOUNTING_TO_COLLECT" | translate }}</div></div>
-    <div class="tile"><div class="value">{{ a.rows.length }}</div><div class="label">{{ "ACCOUNTING_RESIDENTS" | translate }}</div></div>
+    <div class="tile"><div class="value">{{ residentCount() }}</div><div class="label">{{ "ACCOUNTING_RESIDENTS" | translate }}</div></div>
     <div class="tile"><div class="value">{{ a.sums.purchases }}</div><div class="label">{{ "STATS_PURCHASES" | translate }}</div></div>
     <div class="tile"><div class="value">{{ a.sums.allUnits }}</div><div class="label">{{ "STATS_UNITS" | translate }}</div></div>
     @if (ended()) {

@@ -177,6 +177,11 @@ describe('residents', () => {
     expect(initials('Anna Holm')).toBe('AH');
     expect(initials('Beboer 230')).toBe('B2');
     expect(initials('bo')).toBe('B');
+    // A name typed by hand, as a party guest's is: letters and digits only, never half an emoji.
+    expect(initials('<b>Emil</b> 🍺')).toBe('B');
+    expect(initials('Åse 🎉 Ørum')).toBe('ÅØ');
+    expect(initials('🍺')).toBe('?');
+    expect(initials('  ')).toBe('?');
     expect(tone('Anna Holm')).toBe(tone('Anna Holm'));
     expect([0, 1, 2]).toContain(tone('x'));
   });

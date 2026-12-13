@@ -96,15 +96,19 @@ export interface PartyDialogResult {
             </mat-form-field>
             <mat-form-field subscriptSizing="dynamic">
               <mat-label>{{ "PARTY_HOST" | translate }}</mat-label>
-              <mat-select [(ngModel)]="hostId" [ngModelOptions]="{standalone: true}">
+              <mat-select [(ngModel)]="hostId" [panelWidth]="null" [ngModelOptions]="{standalone: true}">
                 @for (r of residents(); track r.id) {
-                  <mat-option [value]="r.id"><span class="room">{{ r.room }}</span>{{ r.name }}</mat-option>
+                  <mat-option [value]="r.id"><span class="room">{{ r.room }}</span> {{ r.name }}</mat-option>
                 }
               </mat-select>
             </mat-form-field>
             <button mat-stroked-button type="button" [disabled]="!canAdd()" (click)="add()"><mat-icon>person_add</mat-icon> {{ "PARTY_ADD" | translate }}</button>
           </div>
-          <span class="label">{{ "PARTY_GUESTS_HINT" | translate }}</span>
+          @if (taken()) {
+            <span class="label error">{{ "PARTY_NAME_TAKEN" | translate }}</span>
+          } @else {
+            <span class="label">{{ "PARTY_GUESTS_HINT" | translate }}</span>
+          }
         </div>
       }
     </form>
@@ -143,6 +147,7 @@ export class PartyDialogComponent {
   protected readonly hostId = signal('');
   private readonly cleanName = computed(() => guestName({guests: Object.fromEntries(this.guests().map((g, i) => [String(i), g]))}, this.name()));
   protected readonly canAdd = computed(() => !!this.cleanName() && !!this.hostId() && this.guests().length < PARTY_GUESTS_MAX);
+  protected readonly taken = computed(() => !!this.name().trim() && !this.cleanName());
 
   protected roomOf(hostId: string): string {
     return this.residents().find(r => r.id === hostId)?.room ?? '';
@@ -202,9 +207,9 @@ export class PartyDialogComponent {
         </mat-form-field>
         <mat-form-field subscriptSizing="dynamic">
           <mat-label>{{ "PARTY_HOST" | translate }}</mat-label>
-          <mat-select [(ngModel)]="hostId">
+          <mat-select [(ngModel)]="hostId" [panelWidth]="null">
             @for (r of residents(); track r.id) {
-              <mat-option [value]="r.id"><span class="room">{{ r.room }}</span>{{ r.name }}</mat-option>
+              <mat-option [value]="r.id"><span class="room">{{ r.room }}</span> {{ r.name }}</mat-option>
             }
           </mat-select>
         </mat-form-field>

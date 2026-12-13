@@ -105,7 +105,8 @@ import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialog
       }
 
       <div class="footer">
-        @if (s.guests < guestsMax) {
+        <!-- A guest added after the party is over would never stand on the buy page. -->
+        @if (s.guests < guestsMax && state() !== 'ended') {
           <button mat-button (click)="addGuest()"><mat-icon>person_add</mat-icon> {{ "PARTY_ADD_GUEST" | translate }}</button>
         }
         <button mat-button (click)="edit()"><mat-icon>schedule</mat-icon> {{ "PARTY_EDIT_SHORT" | translate }}</button>

@@ -49,6 +49,8 @@ export class AccountingComponent {
   protected readonly guestsOpen = inject(PartyService).open;
   protected readonly isGuests = (row: AccountRow) => row.userId === GUESTS_ID;
   protected readonly hasGuests = computed(() => this.accounts().rows.some(r => this.isGuests(r)));
+  // "Beboere med køb": the guests' line is not a resident.
+  protected readonly residentCount = computed(() => this.accounts().rows.filter(r => !this.isGuests(r)).length);
 
   // Siden sidste afregning: from the day after the newest period someone was marked paid for.
   private readonly settledTo = toSignal(this.accounting.lastSettled$, {initialValue: null});
