@@ -133,10 +133,11 @@
       </div>
       <div class="sum">
         @if (buyers().length > 1) {
-          <span class="each">{{ amount() }} {{ "BUY_EACH_ONE" | translate }} · {{ perPerson() | number:'1.0-2' }} kr. {{ "BUY_PER_PERSON" | translate }}</span>
+          <span class="each">{{ amount() }} {{ "BUY_EACH_ONE" | translate }} · {{ perPerson() | number:'1.0-2' }} kr. {{ "BUY_PER_PERSON" | translate }}@if (withGuests()) {. {{ "PARTY_GUESTS_ON_BILL" | translate }}}</span>
           <span class="total">{{ "BUY_TOTAL" | translate }} <b>{{ perPerson() * buyers().length | number:'1.0-2' }} kr.</b> ({{ amount() * buyers().length }} {{ "PIECES" | translate }})</span>
         } @else if (buyers().length === 1) {
-          <span class="each">{{ buyers()[0].name }}</span>
+          <!-- A guest's purchase is the host's: say so before it is bought. -->
+          <span class="each">{{ buyers()[0].name }}@if (buyers()[0].guest; as g) {, {{ onBill(g.host.room) }}}</span>
           <span class="total">{{ "BUY_TOTAL" | translate }} <b>{{ perPerson() | number:'1.0-2' }} kr.</b></span>
         } @else {
           <span class="each hint">{{ "BUY_PICK" | translate }}</span>

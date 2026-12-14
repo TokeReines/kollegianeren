@@ -97,7 +97,9 @@ describe('parties with guests', () => {
     expect(reopenEnd(started(local(28, 19)), local(31, 23))).toBeNull();
   });
 
-  it('writes the host\'s message to a guest', () => {
+  it('writes the host\'s message to a guest, by first name', () => {
+    const one: Record<string, string> = {PARTY_MESSAGE: 'Hej {name}.'};
+    expect(guestMessage({name: 'Mads Ravn', units: 1, kr: 14}, 'Fest', k => one[k])).toBe('Hej Mads.');
     const texts: Record<string, string> = {PARTY_MESSAGE: 'Hej {name}. Tak for sidst til {party}. Du købte {units} stk. for {kr} kr. på min regning.'};
     expect(guestMessage(guestRow(party(), 'j1'), 'Nytårsfest', k => texts[k]))
       .toBe('Hej Jonas. Tak for sidst til Nytårsfest. Du købte 11 stk. for 72,00 kr. på min regning.');

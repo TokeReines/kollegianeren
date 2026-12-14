@@ -1000,7 +1000,7 @@
   "PARTY_ADD": "Tilføj",
   "PARTY_GUESTS_HINT": "Flere gæster kan tilføjes, mens festen er i gang.",
   "PARTY_CREATE": "Opret fest",
-  "PARTY_ADD_GUEST_HINT": "Skriv gæstens navn, og vælg den beboer, gæsten er kommet med.",
+  "PARTY_ADD_GUEST_HINT": "Skriv gæstens navn, og vælg den beboer, gæsten er kommet med. Gæstens køb kommer på værtens regning.",
   "PARTY_NAME_TAKEN": "Der er allerede en gæst med det navn. Skriv fx et efternavn til.",
   "PARTY_REMOVE_GUEST": "Fjern gæst",
   "PARTY_NO_GUESTS": "Ingen gæster endnu.",
@@ -1071,5 +1071,7 @@
   "ACCOUNTING_COL_GUESTS": "Gæster",
   "USAGE_DO_PARTY_PAID": "Gæst sat som betalt til værten",
   "USAGE_DO_PARTY_COPY": "Fest kopieret som tekst",
-  "USAGE_DO_PARTY_DELETE": "Fest slettet"
+  "USAGE_DO_PARTY_DELETE": "Fest slettet",
+  "PARTY_ON_BILL": "på {room}'s regning",
+  "PARTY_GUESTS_ON_BILL": "Gæster på værtens regning"
 }

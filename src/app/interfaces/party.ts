@@ -198,9 +198,9 @@ function fill(text: string, values: Record<string, string | number>): string {
 }
 
 // The host's message to one guest, to paste into a chat: what they bought on the host's bill.
-// `t` gives the texts.
+// To a friend, so by first name ("Hej Mads"). `t` gives the texts.
 export function guestMessage(row: Pick<GuestRow, 'name' | 'units' | 'kr'>, partyTitle: string, t: (key: string) => string): string {
-  return fill(t('PARTY_MESSAGE'), {name: row.name, party: partyTitle, units: row.units, kr: kroner(row.kr)});
+  return fill(t('PARTY_MESSAGE'), {name: row.name.split(' ')[0], party: partyTitle, units: row.units, kr: kroner(row.kr)});
 }
 
 // A party as plain text, for a group chat: per host the guests who bought something, what each

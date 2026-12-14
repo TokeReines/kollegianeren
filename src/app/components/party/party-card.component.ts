@@ -88,9 +88,9 @@ import {lockCodeOk} from '../toolbar/lock';
               @if (bought) {
                 <span class="kr">{{ r.kr | number:'1.2-2' }} kr.</span>
                 @if (!locked) {
-                  <!-- On a phone it goes on a line of its own, under the name. -->
-                  <span class="break"></span>
-                  <mat-checkbox class="pay" [checked]="r.paid" (change)="paid(r, $event.checked)">{{ "PARTY_HAS_PAID" | translate }}</mat-checkbox>
+                  <!-- On a phone just the box, on the same line: the status under the name says "har betalt". -->
+                  <mat-checkbox class="pay" [checked]="r.paid" (change)="paid(r, $event.checked)"
+                                [aria-label]="('PARTY_HAS_PAID' | translate) + ': ' + r.name"><span class="pay-label">{{ "PARTY_HAS_PAID" | translate }}</span></mat-checkbox>
                 }
               }
               @if (!locked) {
@@ -110,7 +110,7 @@ import {lockCodeOk} from '../toolbar/lock';
           @if (g.sums.kr && g.guests.length > 1) {
             <p class="host-sum">
               {{ "PARTY_SUM_HOST" | translate }} <b>{{ g.sums.kr | number:'1.2-2' }} kr.</b> ({{ g.sums.units }} {{ "PIECES" | translate }})
-              @if (g.sums.owed > 0) { · <span class="missing">{{ "PARTY_SUM_OWED" | translate }} <b>{{ g.sums.owed | number:'1.2-2' }} kr.</b></span> }
+              @if (g.sums.owed > 0) { · <span [class.missing]="ended">{{ "PARTY_SUM_OWED" | translate }} <b>{{ g.sums.owed | number:'1.2-2' }} kr.</b></span> }
             </p>
           }
         </section>
@@ -186,12 +186,11 @@ import {lockCodeOk} from '../toolbar/lock';
     .missing b, .host-sum .missing b { color: var(--mat-sys-error); }
     .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-right: 8px; }
     .spacer { flex: 1; }
-    .break { display: none; }
     @media (max-width: 520px) {
       .party { padding-left: 12px; }
-      .guest { gap: 8px; flex-wrap: wrap; }
-      .break { display: block; order: 9; flex-basis: 100%; height: 0; }
-      .pay { order: 10; margin: -10px 0 4px 34px; }
+      .guest { gap: 4px; }
+      .pay-label { display: none; }
+      .kr { font: var(--mat-sys-title-small); }
     }
   `,
 })

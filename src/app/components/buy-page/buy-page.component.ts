@@ -101,6 +101,7 @@ export class BuyPageComponent {
     return user ? {id, name: user.name, user} : guest ? {id, name: guest.name, guest: {guest, host: guest.host}} : null;
   }).filter((b): b is Buyer => !!b));
   protected readonly perPerson = computed(() => (this.product()?.price ?? 0) * this.amount());
+  protected readonly withGuests = computed(() => this.buyers().some(b => b.guest));
 
   // A short confirmation of the last purchase.
   protected readonly confirmation = signal('');
@@ -175,6 +176,11 @@ export class BuyPageComponent {
 
   protected isBuyer(id: string) {
     return this.buyerIds().includes(id);
+  }
+
+  // "på 217's regning": whose bill a guest buys on.
+  protected onBill(room: string): string {
+    return this.i18n.t('PARTY_ON_BILL').replace('{room}', room);
   }
 
   // The room of the resident who brought the guest, and pays: under "Gæster", that says whose guest it is.

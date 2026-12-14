@@ -1000,7 +1000,7 @@
   "PARTY_ADD": "Add",
   "PARTY_GUESTS_HINT": "More guests can be added while the party is on.",
   "PARTY_CREATE": "Create party",
-  "PARTY_ADD_GUEST_HINT": "Write the guest's name, and pick the resident they came with.",
+  "PARTY_ADD_GUEST_HINT": "Write the guest's name, and pick the resident they came with. What the guest buys goes on the host's bill.",
   "PARTY_NAME_TAKEN": "There is already a guest with that name. Add a surname, for example.",
   "PARTY_REMOVE_GUEST": "Remove guest",
   "PARTY_NO_GUESTS": "No guests yet.",
@@ -1071,5 +1071,7 @@
   "ACCOUNTING_COL_GUESTS": "Guests",
   "USAGE_DO_PARTY_PAID": "Guest marked as paid to the host",
   "USAGE_DO_PARTY_COPY": "Party copied as text",
-  "USAGE_DO_PARTY_DELETE": "Party deleted"
+  "USAGE_DO_PARTY_DELETE": "Party deleted",
+  "PARTY_ON_BILL": "on {room}'s bill",
+  "PARTY_GUESTS_ON_BILL": "Guests on their host's bill"
 }
