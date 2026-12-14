@@ -1,10 +1,11 @@
 import {Component, computed, input, output} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
-import {PARTY_GUESTS_MAX, Party} from '../../interfaces/party';
+import {Party} from '../../interfaces/party';
 import {TranslatePipe} from '../../translate.pipe';
 
 // A party that is on, as a strip above the buy page: its name and how many guests.
-// A tap opens the kitchen's parties (PartyPanelComponent); "Tilføj gæst" goes straight to a new guest.
+// A tap opens the kitchen's parties (PartyPanelComponent), where guests are added: one way, like the
+// battle strips.
 // On a screen locked to buying it only says so: its guests are on the buy page, and that is all.
 @Component({
   selector: 'app-party-strip',
@@ -17,12 +18,6 @@ import {TranslatePipe} from '../../translate.pipe';
       <b>{{ party().title }}</b>
       <span class="live">{{ "KOL_STATE_live" | translate }}</span>
       <span class="hint">{{ count() }} {{ (count() === 1 ? "PARTY_GUEST_ONE" : "PARTY_GUEST_MANY") | translate }}</span>
-      @if (count() < guestsMax && !locked()) {
-      <button type="button" class="add" (click)="$event.stopPropagation(); addGuest.emit()" (keydown.enter)="$event.stopPropagation()"
-              [attr.aria-label]="'PARTY_ADD_GUEST' | translate">
-        <mat-icon>person_add</mat-icon> <span class="wide">{{ "PARTY_ADD_GUEST" | translate }}</span>
-      </button>
-      }
     </div>
   `,
   styles: `
@@ -34,18 +29,11 @@ import {TranslatePipe} from '../../translate.pipe';
     b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .live { font: var(--mat-sys-label-medium); padding: 2px 10px; border-radius: 12px; background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); }
     .hint { flex: 1; min-width: 0; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .add { display: flex; align-items: center; gap: 6px; color: var(--mat-sys-primary); font: var(--mat-sys-label-large); white-space: nowrap;
-      background: none; border: 0; padding: 6px 8px; margin: -6px -8px -6px 0; border-radius: 12px; cursor: pointer; }
-    .add:hover { background: var(--mat-sys-surface-container-highest); }
-    .add mat-icon { color: inherit; }
-    @media (max-width: 520px) { .wide { display: none; } }
   `,
 })
 export class PartyStripComponent {
   readonly party = input.required<Party>();
   readonly locked = input(false);
   readonly opened = output<void>();
-  readonly addGuest = output<void>();
-  protected readonly guestsMax = PARTY_GUESTS_MAX;
   protected readonly count = computed(() => Object.keys(this.party().guests ?? {}).length);
 }
