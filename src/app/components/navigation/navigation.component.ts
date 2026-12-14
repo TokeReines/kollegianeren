@@ -18,6 +18,8 @@ interface NavItem {
   label: string;
   exact?: boolean;
   badge?: number;
+  // Greyed out and not a link: the screen is locked to buying.
+  locked?: boolean;
 }
 
 // Phones get the menu as a slide-over; wider screens a Material 3 navigation rail.
@@ -40,7 +42,7 @@ export class NavigationComponent {
   // (the guards and rules enforce it regardless).
   protected readonly items = computed<NavItem[]>(() => {
     const manage = this.auth.canManage();
-    return [
+    const items: NavItem[] = [
       {path: '/', icon: 'sports_bar', label: 'MENU_BEERSYSTEM', exact: true},
       ...(manage ? [{path: '/products', icon: 'inventory_2', label: 'MENU_PRODUCTS'}] : []),
       {path: '/food-club', icon: 'restaurant', label: 'MENU_FOOD_CLUB'},
@@ -55,6 +57,9 @@ export class NavigationComponent {
         {path: '/admin', icon: 'admin_panel_settings', label: 'MENU_ADMIN'},
       ] : []),
     ];
+    // Locked to buying ("Lås til køb"): the buy page only; the rest is there, greyed out, so the
+    // screen still looks like the kitchen's, but goes nowhere (lockedGuard stops typed links too).
+    return this.auth.locked() ? items.map(i => i.path === '/' ? i : {...i, badge: 0, locked: true}) : items;
   });
 
   protected openedChange(open: boolean) {

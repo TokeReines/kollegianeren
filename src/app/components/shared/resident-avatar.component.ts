@@ -2,9 +2,13 @@ import {Component, computed, input} from '@angular/core';
 import {clUrl} from '../../services/cloudinary.service';
 
 // "Anna Hansen" -> "AH", "Beboer 230" -> "B2".
+// The first letter or digit of the first and the last word: "<b>Emil</b> 🍺" is "B", not half an emoji.
 export function initials(name: string): string {
-  const parts = String(name || '?').trim().split(/\s+/);
-  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+  const firsts = String(name ?? '').trim().split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter((c): c is string => !!c);
+  if (!firsts.length) {
+    return '?';
+  }
+  return (firsts[0] + (firsts.length > 1 ? firsts[firsts.length - 1] : '')).toUpperCase();
 }
 
 // A stable colour tone (0-2) per name, so the same resident always gets the same colour.

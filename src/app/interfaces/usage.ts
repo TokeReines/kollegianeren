@@ -12,7 +12,7 @@ export const USAGE_ACTIONS = [
   // The app
   'open', 'bell', 'notice-open', 'notice-dismiss', 'banner', 'theme', 'language',
   // Buying
-  'buy', 'buy-group', 'purchase-remove',
+  'buy', 'buy-group', 'buy-guest', 'purchase-remove', 'party', 'party-guest', 'party-paid', 'party-copy', 'party-delete', 'lock', 'unlock',
   // Food club
   'meal-add', 'meal-edit', 'meal-delete', 'meal-cook', 'meal-signup', 'meal-signoff', 'meal-expense', 'meal-bill', 'meal-bill-undo',
   // Kollegiet
