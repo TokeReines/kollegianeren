@@ -26,7 +26,7 @@
        counts of purchases and units are in the table's last row and in Statistik. -->
   <div class="summary">
     <div class="total">
-      <span class="value">{{ a.sums.total | number:'1.2-2' }} kr.</span>
+      <span class="value">{{ toCollect() | number:'1.2-2' }} kr.</span>
       <span class="label">{{ "ACCOUNTING_TO_COLLECT" | translate }}</span>
     </div>
     @if (ended()) {
@@ -42,6 +42,19 @@
       <span class="label later">{{ "ACCOUNTING_PAID_LATER" | translate }}</span>
     }
   </div>
+
+  <!-- The guests' line is the kitchen's takings like the rest, but not something to collect here:
+       it is settled on the parties, guest by guest, mostly paid on MobilePay on the night. -->
+  @if (hasGuests()) {
+    <p class="guests-note">
+      <mat-icon>celebration</mat-icon>
+      <span>
+        {{ "ACCOUNTING_GUESTS_BOUGHT" | translate }} <b>{{ guestsTotal() | number:'1.2-2' }} kr.</b> {{ "ACCOUNTING_GUESTS_NOT_HERE" | translate }}
+        @if (guestsOpen() > 0) { <b class="due">{{ guestsOpen() | number:'1.2-2' }} kr.</b> {{ "ACCOUNTING_GUESTS_STILL_OPEN" | translate }} } @else { {{ "ACCOUNTING_GUESTS_ALL_SETTLED" | translate }} }
+      </span>
+      <button mat-button (click)="openParties()">{{ "PARTY_TITLE" | translate }}</button>
+    </p>
+  }
 
   <div class="toolbar">
     <mat-form-field class="search">
@@ -68,14 +81,6 @@
       <button mat-menu-item (click)="exportCsv()"><mat-icon>description</mat-icon><span>CSV (.csv)</span></button>
     </mat-menu>
   </div>
-
-  @if (hasGuests()) {
-    <p class="guests-note">
-      <mat-icon>celebration</mat-icon>
-      <span>{{ "ACCOUNTING_GUESTS_NOTE" | translate }}</span>
-      <button mat-button (click)="openParties()">{{ "PARTY_TITLE" | translate }}</button>
-    </p>
-  }
 
   @if (!a.rows.length) {
     <p class="empty">{{ "ACCOUNTING_EMPTY" | translate }}</p>

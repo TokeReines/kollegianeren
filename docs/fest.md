@@ -69,7 +69,9 @@ treasurer's and the owner's, once the party is stopped:
 
 **Regnskab** shows the guests' line with what is still open on the parties and a link to them, in
 place of the tick the residents have: it is settled on the parties, not per period. It is left out
-of the count of who has paid, and of the Excel file's payments sheet.
+of "I alt at opkræve" (mostly it was paid on MobilePay on the night), of the count of who has paid,
+and of the Excel file's payments sheet. A note under the total says what the guests bought in the
+period and what is still missing on the parties.
 
 Lines that are not sales (`fest-…`, like the food club's `madklub-…`) are left out of Statistik
 (`stats.ts`, `ops/stats-summary.js`) and of the drinks count in `ops/league.js`.
@@ -93,7 +95,9 @@ account menu. Whoever locks it chooses a code for the lock, 4 to 8 digits (1234 
 evening): it has nothing to do with the login's password and is kept on the device only, as a
 salted hash (`interfaces/lock.ts`). Locked, the screen acts as a tablet login (`AuthService.locked`,
 which `canManage` and `manageGuard` respect) and shows "Låst til køb" in the top bar, until the code
-is typed; after 3 wrong ones each try waits 30 seconds. A reload does not open it. A forgotten code:
+is typed; after 3 wrong ones each try waits 30 seconds. A locked screen cannot make a party or
+rename one, and adding a guest asks for the lock's code (`lockCodeOk`): a made-up guest would drink
+on a host's bill. Stopping and opening again stay, as anyone can undo them. A reload does not open it. A forgotten code:
 "Glemt koden?" logs out, and logging in again takes the login's real email and password. The lock
 guards the app's screens only, not the rules: a shared screen is best given a tablet login of its
 own (Adgang).

@@ -154,6 +154,13 @@ export function canClose(party: Pick<Party, 'guests' | 'tally' | 'settled'>): bo
   return Object.keys(party.guests ?? {}).every(id => isSettled(guestRow(party, id)));
 }
 
+// Nothing bought at it that still counts: no purchase, or all of them taken back, and nobody settled.
+// Such a party can be deleted by anyone; there is nothing to settle.
+export function partyUnused(party: Pick<Party, 'tally' | 'settled'>): boolean {
+  return !Object.keys(party.settled ?? {}).length
+    && Object.values(party.tally ?? {}).every(t => !Number(t.units) && Math.abs(Number(t.kr) || 0) < 0.005);
+}
+
 // The guests on the buy page right now: those of the parties that are on, by name.
 export function liveGuests(parties: Party[], now = Date.now()): GuestBuyer[] {
   return parties.filter(p => partyState(p, now) === 'live')

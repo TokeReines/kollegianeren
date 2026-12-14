@@ -8,7 +8,7 @@ import {MatCardModule} from '@angular/material/card';
 import {MatIconModule} from '@angular/material/icon';
 import {MatMenuModule} from '@angular/material/menu';
 import {MatTooltipModule} from '@angular/material/tooltip';
-import {GuestRow, PARTY_GUESTS_MAX, Party, PartyGuest, canClose, guestMessage, hostGroups, isSettled, partyState, partySums, reopenEnd} from '../../interfaces/party';
+import {GuestRow, PARTY_GUESTS_MAX, Party, PartyGuest, canClose, guestMessage, hostGroups, isSettled, partyState, partySums, partyUnused, reopenEnd} from '../../interfaces/party';
 import {User, byRoom} from '../../interfaces/user';
 import {AuthService} from '../../services/auth.service';
 import {Notify} from '../../services/notify.service';
@@ -20,6 +20,7 @@ import {TranslatePipe} from '../../translate.pipe';
 import {Confirm} from '../confirm-dialog/confirm-dialog.component';
 import {ResidentAvatarComponent} from '../shared/resident-avatar.component';
 import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-dialogs';
+import {lockCodeOk} from '../toolbar/lock';
 
 // One party: its guests under their hosts, what each has bought, and settling it afterwards. Anyone
 // adds guests and reads the amounts; marking paid, moving a guest to the host's bill and closing
@@ -32,6 +33,7 @@ import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialog
     @let s = sums();
     @let ended = state() === 'ended';
     @let manage = auth.canManage();
+    @let locked = auth.locked();
     <mat-card appearance="outlined" class="party" [class.live]="state() === 'live'">
       <header>
         <mat-icon class="icon">celebration</mat-icon>
@@ -78,7 +80,9 @@ import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialog
                 <span class="kr">{{ r.kr | number:'1.2-2' }} kr.</span>
               }
               @if (manage && ended && bought && !r.settled) {
-                <button mat-flat-button class="pay" (click)="paid(r)">{{ "PARTY_PAID" | translate }}</button>
+                <!-- On a phone it goes on a line of its own, under the name. -->
+                <span class="break"></span>
+                <button mat-flat-button class="pay" (click)="paid(r)">{{ "PARTY_MARK_PAID" | translate }}</button>
               }
               <button mat-icon-button class="more" [matMenuTriggerFor]="menu" [attr.aria-label]="('PARTY_MORE' | translate) + ': ' + r.name">
                 <mat-icon>more_vert</mat-icon>
@@ -93,7 +97,7 @@ import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialog
                 } @else if (bought) {
                   <button mat-menu-item (click)="copy(r)"><mat-icon>content_copy</mat-icon> {{ "PARTY_COPY_MESSAGE" | translate }}</button>
                   @if (manage) {
-                    <button mat-menu-item (click)="paid(r)"><mat-icon>check</mat-icon> {{ "PARTY_PAID" | translate }}</button>
+                    <button mat-menu-item (click)="paid(r)"><mat-icon>check</mat-icon> {{ "PARTY_MARK_PAID" | translate }}</button>
                     <button mat-menu-item (click)="toHost(r, g.host)" [disabled]="!g.host">
                       <mat-icon>person</mat-icon> {{ "PARTY_TO_HOST" | translate }}
                     </button>
@@ -129,7 +133,9 @@ import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialog
           @if (s.guests < guestsMax) {
             <button mat-button (click)="addGuest()"><mat-icon>person_add</mat-icon> {{ "PARTY_ADD_GUEST" | translate }}</button>
           }
-          <button mat-button (click)="edit()"><mat-icon>edit</mat-icon> {{ "PARTY_RENAME" | translate }}</button>
+          @if (!locked) {
+            <button mat-button (click)="edit()"><mat-icon>edit</mat-icon> {{ "PARTY_RENAME" | translate }}</button>
+          }
           <span class="spacer"></span>
           <button mat-flat-button (click)="stop()"><mat-icon>stop_circle</mat-icon> {{ "PARTY_STOP" | translate }}</button>
         } @else {
@@ -180,7 +186,13 @@ import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialog
     .missing b { color: var(--mat-sys-error); }
     .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-right: 8px; }
     .spacer { flex: 1; }
-    @media (max-width: 520px) { .party { padding-left: 12px; } .guest { gap: 8px; } }
+    .break { display: none; }
+    @media (max-width: 520px) {
+      .party { padding-left: 12px; }
+      .guest { gap: 8px; flex-wrap: wrap; }
+      .break { display: block; order: 9; flex-basis: 100%; height: 0; }
+      .pay { order: 10; margin: -6px 0 8px 40px; }
+    }
   `,
 })
 export class PartyCardComponent {
@@ -201,9 +213,9 @@ export class PartyCardComponent {
   protected readonly sums = computed(() => partySums(this.party()));
   protected readonly guestsMax = PARTY_GUESTS_MAX;
   protected readonly settled = isSettled;
-  // Nobody has bought anything: anyone may delete it. Otherwise the treasurer closes it, once
-  // it is over and every guest is settled.
-  protected readonly unused = computed(() => Object.keys(this.party().tally ?? {}).length === 0);
+  // Nobody has bought anything, or all of it was taken back: anyone may delete it. Otherwise the
+  // treasurer closes it, once it is over and every guest is settled.
+  protected readonly unused = computed(() => partyUnused(this.party()));
   protected readonly closable = computed(() => this.state() === 'ended' && canClose(this.party()));
   protected readonly canReopen = computed(() => reopenEnd(this.party(), this.parties.now()) !== null);
 
@@ -211,7 +223,11 @@ export class PartyCardComponent {
     return this.i18n.t(key);
   }
 
-  protected addGuest() {
+  // On a screen locked to buying, only with the lock's code (see lockCodeOk).
+  protected async addGuest() {
+    if (!(await lockCodeOk(this.dialog, this.auth))) {
+      return;
+    }
     this.dialog.open<GuestDialogComponent, Party, PartyGuest>(GuestDialogComponent, {width: '520px', maxWidth: '94vw', data: this.party()})
       .afterClosed().subscribe(guest => guest && this.parties.addGuest(this.party(), guest).catch(this.notify.error));
   }

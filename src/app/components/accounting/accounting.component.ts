@@ -50,6 +50,10 @@ export class AccountingComponent {
   protected readonly guestsOpen = inject(PartyService).open;
   protected readonly isGuests = (row: AccountRow) => row.userId === GUESTS_ID;
   protected readonly hasGuests = computed(() => this.accounts().rows.some(r => this.isGuests(r)));
+  // What the guests bought in the period (less what was moved to hosts), and what there is to collect
+  // from the residents: the guests' line is not part of it.
+  protected readonly guestsTotal = computed(() => this.accounts().rows.filter(r => this.isGuests(r)).reduce((sum, r) => sum + r.total, 0));
+  protected readonly toCollect = computed(() => Math.round((this.accounts().sums.total - this.guestsTotal()) * 100) / 100);
 
   // Siden sidste afregning: from the day after the newest period someone was marked paid for.
   private readonly settledTo = toSignal(this.accounting.lastSettled$, {initialValue: null});

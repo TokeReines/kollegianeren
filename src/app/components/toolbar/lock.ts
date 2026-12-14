@@ -2,7 +2,8 @@ import {Component, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
 import {MatButtonModule} from '@angular/material/button';
-import {MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
+import {MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
+import {firstValueFrom} from 'rxjs';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
@@ -95,6 +96,21 @@ export class LockDialogComponent {
   }
 }
 
+// On a locked screen, asks for the lock's code before something the guests should not do on their
+// own, like adding a guest (who could then drink on a host's bill). Unlocked: just yes.
+export async function lockCodeOk(dialog: MatDialog, auth: AuthService): Promise<boolean> {
+  if (!auth.locked()) {
+    return true;
+  }
+  const ref = dialog.open<UnlockDialogComponent, UnlockData, boolean>(UnlockDialogComponent, {width: '400px', maxWidth: '94vw', data: {check: true}});
+  return !!(await firstValueFrom(ref.afterClosed()));
+}
+
+interface UnlockData {
+  // Only check the code, and leave the screen locked.
+  check?: boolean;
+}
+
 // Asks for the lock's code to open the screen. A forgotten code: log out, and in again with the
 // login's own email and password.
 @Component({
@@ -102,19 +118,23 @@ export class LockDialogComponent {
   imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslatePipe],
   template: `
     <form (ngSubmit)="unlock()">
-      <h2 mat-dialog-title>{{ "LOCK_OPEN_TITLE" | translate }}</h2>
+      <h2 mat-dialog-title>{{ (check ? "LOCK_CODE" : "LOCK_OPEN_TITLE") | translate }}</h2>
       <mat-dialog-content>
-        <p class="hint">{{ "LOCK_OPEN_TEXT" | translate }}</p>
+        <p class="hint">{{ (check ? "LOCK_CHECK_TEXT" : "LOCK_OPEN_TEXT") | translate }}</p>
         <mat-form-field class="full code">
           <mat-label>{{ "LOCK_CODE" | translate }}</mat-label>
           <input matInput name="code" inputmode="numeric" autocomplete="off" maxlength="8" [(ngModel)]="code" cdkFocusInitial>
         </mat-form-field>
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-        <button mat-button type="button" class="forgot" (click)="forgot()">{{ "LOCK_FORGOT" | translate }}</button>
+        @if (!check) {
+          <button mat-button type="button" class="forgot" (click)="forgot()">{{ "LOCK_FORGOT" | translate }}</button>
+        }
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>{{ "CANCEL" | translate }}</button>
-        <button mat-flat-button type="submit" [disabled]="busy() || !code()"><mat-icon>lock_open</mat-icon> {{ "LOCK_OPEN" | translate }}</button>
+        <button mat-flat-button type="submit" [disabled]="busy() || !code()">
+          @if (check) { {{ "OK" | translate }} } @else { <mat-icon>lock_open</mat-icon> {{ "LOCK_OPEN" | translate }} }
+        </button>
       </mat-dialog-actions>
     </form>
   `,
@@ -133,6 +153,7 @@ export class UnlockDialogComponent {
   private readonly confirm = inject(Confirm);
   private readonly i18n = inject(TranslateService);
   private readonly ref = inject(MatDialogRef<UnlockDialogComponent>);
+  protected readonly check = !!inject<UnlockData | null>(MAT_DIALOG_DATA, {optional: true})?.check;
   protected readonly code = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -144,10 +165,12 @@ export class UnlockDialogComponent {
       return;
     }
     this.busy.set(true);
-    const ok = await this.auth.unlock(this.code());
+    const ok = await this.auth.unlock(this.code(), !this.check);
     this.busy.set(false);
     if (ok) {
-      this.usage.act('unlock');
+      if (!this.check) {
+        this.usage.act('unlock');
+      }
       this.ref.close(true);
       return;
     }

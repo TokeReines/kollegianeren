@@ -1006,7 +1006,6 @@
   "PARTY_REMOVE_GUEST": "Fjern gæst",
   "PARTY_NO_GUESTS": "Ingen gæster endnu.",
   "PARTY_OPEN": "ikke betalt",
-  "PARTY_PAID": "Betalt",
   "PARTY_SETTLED_paid": "betalt",
   "PARTY_SETTLED_host": "på værtens regning",
   "PARTY_UNDO_SETTLED": "Fortryd afregning",
@@ -1034,7 +1033,6 @@
   "ACCOUNTING_GUESTS_HINT": "Gæsternes køb afregnes på festen",
   "ACCOUNTING_GUESTS_OPEN": "mangler",
   "ACCOUNTING_GUESTS_SETTLED": "Afregnet på festen",
-  "ACCOUNTING_GUESTS_NOTE": "Linjen Gæster er køb fra gæster ved fester. De afregnes på festen, gæst for gæst.",
   "USAGE_DO_BUY_GUEST": "Køb til gæst",
   "USAGE_DO_PARTY": "Fest oprettet",
   "USAGE_DO_PARTY_GUEST": "Gæst tilføjet til fest",
@@ -1072,5 +1070,11 @@
   "LOCK_FORGOT": "Glemt koden?",
   "LOCK_FORGOT_TEXT": "Log ud, og log ind igen med køkkenets email og adgangskode. Så er låsen væk.",
   "LOCK_TABLET_TIP": "Står skærmen fast i køkkenet? Opret hellere et tablet-login til den under Adgang. Det kan aldrig se regnskab eller ændre produkter og beboere, heller ikke uden lås.",
-  "LOCK_TABLET_TIP_LINK": "Gå til Adgang"
+  "LOCK_TABLET_TIP_LINK": "Gå til Adgang",
+  "ACCOUNTING_GUESTS_BOUGHT": "Gæster købte for",
+  "ACCOUNTING_GUESTS_NOT_HERE": "i perioden. Det er ikke med i at opkræve, for det afregnes på festerne, gæst for gæst.",
+  "ACCOUNTING_GUESTS_STILL_OPEN": "mangler stadig.",
+  "ACCOUNTING_GUESTS_ALL_SETTLED": "Alt er afregnet.",
+  "LOCK_CHECK_TEXT": "Skærmen er låst. Skriv låsens kode for at tilføje en gæst.",
+  "PARTY_MARK_PAID": "Marker betalt"
 }

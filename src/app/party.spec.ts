@@ -1,7 +1,7 @@
 import {Timestamp} from 'firebase/firestore';
 import {
   GUESTS_ID, Party, autoEnd, canClose, guestMessage, guestName, guestRow, hostGroups, isGuestMove, isGuestPurchase, isSettled, liveGuests, moveLines,
-  newGuestId, openOnParties, partySums, partyState, reopenEnd,
+  newGuestId, openOnParties, partySums, partyState, partyUnused, reopenEnd,
 } from './interfaces/party';
 
 const NOW = Date.UTC(2026, 11, 31, 21);
@@ -86,6 +86,13 @@ describe('parties with guests', () => {
       expect(newGuestId()).toMatch(/^[a-z0-9]{8}$/);
     }
     expect(newGuestId(() => 0.999999)).toBe('99999999');
+  });
+
+  it('counts a party as unused when nothing bought still counts and nobody is settled', () => {
+    expect(partyUnused({tally: {}, settled: {}})).toBe(true);
+    expect(partyUnused({tally: {a: {units: 0, kr: 0}}, settled: {}})).toBe(true);
+    expect(partyUnused({tally: {a: {units: 1, kr: 7}}, settled: {}})).toBe(false);
+    expect(partyUnused({tally: {a: {units: 0, kr: 0}}, settled: {a: {how: 'paid', kr: 7, at: Timestamp.now()}}})).toBe(false);
   });
 
   it('runs until stopped, and only stops by itself at the first noon at least 12 hours on', () => {

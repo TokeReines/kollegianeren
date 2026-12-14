@@ -221,6 +221,16 @@
     flex: 1;
     min-width: 0;
   }
+
+  b {
+    color: var(--mat-sys-on-surface);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  b.due {
+    color: var(--mat-sys-error);
+  }
 }
 
 .guests {

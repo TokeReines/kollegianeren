@@ -32,6 +32,7 @@ import {HouseBattleService} from '../../services/house-battle.service';
 import {PartyService} from '../../services/party.service';
 import {KitchenChipComponent} from '../kollegiet/kitchen-chip.component';
 import {WhoIsComingComponent} from '../kollegiet/who-is-coming.component';
+import {lockCodeOk} from '../toolbar/lock';
 
 // Someone chosen to buy: a resident, or a guest at a party that is on.
 interface Buyer {
@@ -263,8 +264,12 @@ export class BuyPageComponent {
     this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});
   }
 
-  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name.
+  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name. On a screen
+  // locked to buying, only with the lock's code: a made-up guest would drink on a host's bill.
   protected async addGuest(party: Party) {
+    if (!(await lockCodeOk(this.dialog, this.auth))) {
+      return;
+    }
     const {GuestDialogComponent} = await import('../party/party-dialogs');
     this.dialog.open(GuestDialogComponent, {width: '520px', maxWidth: '94vw', data: party})
       .afterClosed().subscribe((guest?: PartyGuest) => guest && this.party.addGuest(party, guest).catch(this.notify.error));

@@ -29,8 +29,8 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
       <p class="hint">{{ "PARTY_PANEL_INTRO" | translate }}</p>
       <!-- Where the guests pay: the kitchen's number, changed right here by the treasurer. -->
       <app-mobilepay class="pay" />
-      @if (manage()) {
-        <!-- A manager's login on the screen the guests use: offer to lock it to buying. -->
+      @if (manage() && live()) {
+        <!-- A manager's login on the screen the guests use, while a party is on: offer to lock it to buying. -->
         <div class="lock">
           <mat-icon>lock</mat-icon>
           <span>{{ "PARTY_LOCK_HINT" | translate }}</span>
@@ -47,7 +47,10 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
     </div>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close type="button">{{ "CLOSE" | translate }}</button>
-      <button mat-flat-button type="button" (click)="start()"><mat-icon>add</mat-icon> {{ "PARTY_NEW" | translate }}</button>
+      <!-- Not on a screen locked to buying: a made-up party is a way to drink on someone's bill. -->
+      @if (!locked()) {
+        <button mat-flat-button type="button" (click)="start()"><mat-icon>add</mat-icon> {{ "PARTY_NEW" | translate }}</button>
+      }
     </mat-dialog-actions>
   `,
   styles: `
@@ -66,7 +69,9 @@ export class PartyPanelComponent {
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(Notify);
   private readonly ref = inject(MatDialogRef<PartyPanelComponent>);
-  protected readonly manage = inject(AuthService).canManage;
+  private readonly auth = inject(AuthService);
+  protected readonly manage = this.auth.canManage;
+  protected readonly locked = this.auth.locked;
 
   // Off to Regnskab (the MobilePay number) or anywhere else: the panel goes with it.
   constructor() {
@@ -74,6 +79,8 @@ export class PartyPanelComponent {
   }
   // The number guests pay to: the kitchen's, set under Regnskab.
   protected readonly mobilePay = toSignal(inject(AccountingService).settings$.pipe(map(s => s?.mobilePay ?? '')), {initialValue: ''});
+
+  protected readonly live = computed(() => this.party.parties().some(p => partyState(p, this.party.now()) === 'live'));
 
   protected readonly parties = computed(() => {
     const now = this.party.now();

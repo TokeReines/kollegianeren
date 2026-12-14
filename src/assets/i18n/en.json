@@ -1006,7 +1006,6 @@
   "PARTY_REMOVE_GUEST": "Remove guest",
   "PARTY_NO_GUESTS": "No guests yet.",
   "PARTY_OPEN": "not paid",
-  "PARTY_PAID": "Paid",
   "PARTY_SETTLED_paid": "paid",
   "PARTY_SETTLED_host": "on the host's bill",
   "PARTY_UNDO_SETTLED": "Undo settling",
@@ -1034,7 +1033,6 @@
   "ACCOUNTING_GUESTS_HINT": "Guests' purchases are settled on the party",
   "ACCOUNTING_GUESTS_OPEN": "not paid",
   "ACCOUNTING_GUESTS_SETTLED": "Settled on the party",
-  "ACCOUNTING_GUESTS_NOTE": "The line Gæster is purchases by guests at parties. They are settled on the party, guest by guest.",
   "USAGE_DO_BUY_GUEST": "Purchase for a guest",
   "USAGE_DO_PARTY": "Party created",
   "USAGE_DO_PARTY_GUEST": "Guest added to a party",
@@ -1072,5 +1070,11 @@
   "LOCK_FORGOT": "Forgot the code?",
   "LOCK_FORGOT_TEXT": "Log out, and log in again with the kitchen's email and password. That removes the lock.",
   "LOCK_TABLET_TIP": "Does the screen stay in the kitchen? Better give it a tablet login under Access. It never sees the accounts or changes products and residents, lock or no lock.",
-  "LOCK_TABLET_TIP_LINK": "Go to Access"
+  "LOCK_TABLET_TIP_LINK": "Go to Access",
+  "ACCOUNTING_GUESTS_BOUGHT": "Guests bought for",
+  "ACCOUNTING_GUESTS_NOT_HERE": "in the period. It is not part of what to collect, because it is settled on the parties, guest by guest.",
+  "ACCOUNTING_GUESTS_STILL_OPEN": "is still missing.",
+  "ACCOUNTING_GUESTS_ALL_SETTLED": "Everything is settled.",
+  "LOCK_CHECK_TEXT": "The screen is locked. Type the lock's code to add a guest.",
+  "PARTY_MARK_PAID": "Mark as paid"
 }
