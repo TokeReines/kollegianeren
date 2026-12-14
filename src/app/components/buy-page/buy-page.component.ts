@@ -1,4 +1,4 @@
-import {Component, DestroyRef, computed, effect, inject, signal, untracked} from '@angular/core';
+import {Component, DestroyRef, TemplateRef, computed, effect, inject, signal, untracked, viewChild} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {DatePipe, DecimalPipe} from '@angular/common';
 import {map} from 'rxjs';
@@ -30,6 +30,7 @@ import {HouseTickerComponent} from '../house-battle/house-ticker.component';
 import {PartyStripComponent} from '../party/party-strip.component';
 import {HouseBattleService} from '../../services/house-battle.service';
 import {PartyService} from '../../services/party.service';
+import {ToolbarActions} from '../../services/toolbar-actions.service';
 import {KitchenChipComponent} from '../kollegiet/kitchen-chip.component';
 import {WhoIsComingComponent} from '../kollegiet/who-is-coming.component';
 
@@ -145,10 +146,16 @@ export class BuyPageComponent {
     [...this.liveBattles()].sort((a, b) => a.to.toMillis() - b.to.toMillis())[0] ?? null);
 
 
+  // Fest and Battle are for the whole page, so they go in the top app bar while it is shown.
+  private readonly toolbarActions = viewChild.required<TemplateRef<unknown>>('toolbarActions');
+
   constructor() {
+    const actions = inject(ToolbarActions).template;
+    effect(() => actions.set(this.toolbarActions()));
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.timer);
       clearTimeout(this.idleTimer);
+      actions.set(null);
     });
     // Every change to the choice (from a tap or the keyboard) starts the wait over.
     effect(() => {
