@@ -21,7 +21,7 @@ import {ThemeMode, ThemeService} from '../../services/theme.service';
 import {Language, TranslateService} from '../../services/translate.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {UsageService} from '../../services/usage.service';
-import {UnlockDialogComponent, lockToBuying} from './lock';
+import {UnlockDialogComponent, openLock} from './lock';
 
 // M3 top app bar: navigation icon, the kitchen as the title, and one account button on the right
 // that holds the kitchen, the login, theme, language and log out. A bell next to it while
@@ -92,8 +92,7 @@ export class ToolbarComponent {
   protected readonly canManage = this.auth.canManage;
 
   protected lock() {
-    this.usage.act('lock');
-    lockToBuying(this.auth, this.router);
+    openLock(this.dialog);
   }
 
   protected unlock() {

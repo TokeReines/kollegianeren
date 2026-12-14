@@ -1,30 +1,86 @@
 import {Component, inject, signal} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
-import {map} from 'rxjs';
 import {MatButtonModule} from '@angular/material/button';
-import {MatDialogModule, MatDialogRef} from '@angular/material/dialog';
+import {MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
-import {authErrorKey} from '../../interfaces/errors';
+import {LOCK_CODE} from '../../interfaces/lock';
 import {AuthService} from '../../services/auth.service';
+import {TranslateService} from '../../services/translate.service';
 import {UsageService} from '../../services/usage.service';
 import {TranslatePipe} from '../../translate.pipe';
+import {Confirm} from '../confirm-dialog/confirm-dialog.component';
 
-// Firebase's answers to a wrong password, which get their own text.
-const WRONG_PASSWORD = ['auth/invalid-credential', 'auth/wrong-password'];
+// The code is typed as dots, but not as a password field: browsers would offer to save it as the
+// login's password, which it is not.
+const CODE_STYLE = `.code input { -webkit-text-security: disc; letter-spacing: 4px; font-variant-numeric: tabular-nums; }`;
 
-// Locks the screen to buying and leaves any management page for the buy page.
-export function lockToBuying(auth: AuthService, router: Router) {
-  auth.lock();
-  if (router.url !== '/') {
-    void router.navigateByUrl('/');
+// Asks for the lock's code (twice), then locks the screen to buying and leaves any management page.
+export function openLock(dialog: MatDialog) {
+  return dialog.open(LockDialogComponent, {width: '400px', maxWidth: '94vw'});
+}
+
+@Component({
+  selector: 'app-lock-dialog',
+  imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslatePipe],
+  template: `
+    <form (ngSubmit)="lock()">
+      <h2 mat-dialog-title>{{ "LOCK" | translate }}</h2>
+      <mat-dialog-content>
+        <p class="hint">{{ "LOCK_TEXT" | translate }}</p>
+        <mat-form-field class="full code">
+          <mat-label>{{ "LOCK_CODE" | translate }}</mat-label>
+          <input matInput name="code" inputmode="numeric" autocomplete="off" maxlength="8" [(ngModel)]="code" cdkFocusInitial>
+          <mat-hint>{{ "LOCK_CODE_HINT" | translate }}</mat-hint>
+        </mat-form-field>
+        <mat-form-field class="full code">
+          <mat-label>{{ "LOCK_CODE_AGAIN" | translate }}</mat-label>
+          <input matInput name="again" inputmode="numeric" autocomplete="off" maxlength="8" [(ngModel)]="again">
+        </mat-form-field>
+        @if (again() && again() !== code()) { <p class="error" role="alert">{{ "LOCK_CODE_DIFFERENT" | translate }}</p> }
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button mat-button type="button" mat-dialog-close>{{ "CANCEL" | translate }}</button>
+        <button mat-flat-button type="submit" [disabled]="!valid()"><mat-icon>lock</mat-icon> {{ "LOCK_DO" | translate }}</button>
+      </mat-dialog-actions>
+    </form>
+  `,
+  styles: `
+    .hint { color: var(--mat-sys-on-surface-variant); margin-top: 0; }
+    .full { width: 100%; }
+    .error { color: var(--mat-sys-error); margin: 0; }
+    ${CODE_STYLE}
+  `,
+})
+export class LockDialogComponent {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly usage = inject(UsageService);
+  private readonly ref = inject(MatDialogRef<LockDialogComponent>);
+  protected readonly code = signal('');
+  protected readonly again = signal('');
+
+  protected valid() {
+    return LOCK_CODE.test(this.code()) && this.again() === this.code();
+  }
+
+  protected async lock() {
+    if (!this.valid()) {
+      return;
+    }
+    await this.auth.lock(this.code());
+    this.usage.act('lock');
+    this.ref.close(true);
+    if (this.router.url !== '/') {
+      void this.router.navigateByUrl('/');
+    }
   }
 }
 
-// Asks for the login's password to open a screen locked to buying.
+// Asks for the lock's code to open the screen. A forgotten code: log out, and in again with the
+// login's own email and password.
 @Component({
   selector: 'app-unlock-dialog',
   imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslatePipe],
@@ -33,48 +89,63 @@ export function lockToBuying(auth: AuthService, router: Router) {
       <h2 mat-dialog-title>{{ "LOCK_OPEN_TITLE" | translate }}</h2>
       <mat-dialog-content>
         <p class="hint">{{ "LOCK_OPEN_TEXT" | translate }}</p>
-        <!-- For password managers: which login the password is for. -->
-        <input type="email" name="username" autocomplete="username" [value]="email()" hidden>
-        <mat-form-field class="full">
-          <mat-label>{{ "PASSWORD" | translate }}</mat-label>
-          <input matInput type="password" name="password" autocomplete="current-password" [(ngModel)]="password" cdkFocusInitial required>
+        <mat-form-field class="full code">
+          <mat-label>{{ "LOCK_CODE" | translate }}</mat-label>
+          <input matInput name="code" inputmode="numeric" autocomplete="off" maxlength="8" [(ngModel)]="code" cdkFocusInitial>
         </mat-form-field>
-        @if (error()) { <p class="error" role="alert">{{ error() | translate }}</p> }
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        <button mat-button type="button" class="forgot" (click)="forgot()">{{ "LOCK_FORGOT" | translate }}</button>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>{{ "CANCEL" | translate }}</button>
-        <button mat-flat-button type="submit" [disabled]="busy() || !password()"><mat-icon>lock_open</mat-icon> {{ "LOCK_OPEN" | translate }}</button>
+        <button mat-flat-button type="submit" [disabled]="busy() || !code()"><mat-icon>lock_open</mat-icon> {{ "LOCK_OPEN" | translate }}</button>
       </mat-dialog-actions>
     </form>
   `,
   styles: `
     .hint { color: var(--mat-sys-on-surface-variant); margin-top: 0; }
     .full { width: 100%; }
-    .error { color: var(--mat-sys-error); margin: 0; }
+    .error { color: var(--mat-sys-error); margin: 0 0 8px; }
+    .forgot { margin-left: -12px; }
+    ${CODE_STYLE}
   `,
 })
 export class UnlockDialogComponent {
   private readonly auth = inject(AuthService);
-  private readonly ref = inject(MatDialogRef<UnlockDialogComponent>);
+  private readonly router = inject(Router);
   private readonly usage = inject(UsageService);
-  protected readonly email = toSignal(this.auth.user$.pipe(map(u => u?.email ?? '')), {initialValue: ''});
-  protected readonly password = signal('');
+  private readonly confirm = inject(Confirm);
+  private readonly i18n = inject(TranslateService);
+  private readonly ref = inject(MatDialogRef<UnlockDialogComponent>);
+  protected readonly code = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
   protected async unlock() {
+    const wait = this.auth.lockWait();
+    if (wait > 0) {
+      this.error.set(this.i18n.t('LOCK_WAIT').replace('{s}', String(Math.ceil(wait / 1000))));
+      return;
+    }
     this.busy.set(true);
-    this.error.set('');
-    try {
-      await this.auth.unlock(this.password());
+    const ok = await this.auth.unlock(this.code());
+    this.busy.set(false);
+    if (ok) {
       this.usage.act('unlock');
       this.ref.close(true);
-    } catch (e) {
-      const code = (e as {code?: string})?.code ?? '';
-      this.error.set(WRONG_PASSWORD.includes(code) ? 'HANDOVER_WRONG_PASSWORD' : authErrorKey(e));
-      this.password.set('');
-    } finally {
-      this.busy.set(false);
+      return;
+    }
+    this.code.set('');
+    const after = this.auth.lockWait();
+    this.error.set(after > 0 ? this.i18n.t('LOCK_WAIT').replace('{s}', String(Math.ceil(after / 1000))) : this.i18n.t('LOCK_WRONG'));
+  }
+
+  protected async forgot() {
+    const ok = await this.confirm.ask({title: this.i18n.t('LOCK_FORGOT'), message: this.i18n.t('LOCK_FORGOT_TEXT'), confirm: this.i18n.t('LOG_OUT')});
+    if (ok) {
+      this.ref.close();
+      await this.auth.logout();
+      await this.router.navigate(['login']);
     }
   }
 }

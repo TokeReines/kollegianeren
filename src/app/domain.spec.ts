@@ -3,7 +3,7 @@ import {accounts, matchesSearch, periodEnded, periodRange, sumRows, toCsv, toTab
 import {isBillLine} from './interfaces/meal';
 import {authErrorKey, errorKey, resetLooksSent} from './interfaces/errors';
 import {canTakeBack} from './interfaces/purchase';
-import {lockedFor} from './interfaces/lock';
+import {LOCK_CODE, hashLockCode, lockWait, lockedFor, parseLock} from './interfaces/lock';
 import {parseDanishDate} from './date-adapter';
 import {notBlank} from './validators';
 import {FormControl} from '@angular/forms';
@@ -467,10 +467,26 @@ describe('everyday fixes', () => {
     expect(parseDanishDate('i går')).toBeUndefined();
   });
 
-  it('locks a screen to buying for the login that locked it only', () => {
-    expect(lockedFor('abc', 'abc')).toBe(true);
-    expect(lockedFor('abc', 'xyz')).toBe(false);
+  it('locks a screen to buying with a code of its own, for the login that locked it only', async () => {
+    const lock = {uid: 'abc', salt: 's1', hash: await hashLockCode('1234', 's1')};
+    expect(lockedFor(lock, 'abc')).toBe(true);
+    expect(lockedFor(lock, 'xyz')).toBe(false);
     expect(lockedFor(null, 'abc')).toBe(false);
-    expect(lockedFor('abc', null)).toBe(false);
+    expect(lockedFor(lock, null)).toBe(false);
+    expect(parseLock(JSON.stringify(lock))).toEqual(lock);
+    expect(parseLock('abc')).toBeNull();
+    expect(parseLock(null)).toBeNull();
+    // Salted: the same code on another lock is another hash.
+    expect(await hashLockCode('1234', 's2')).not.toBe(lock.hash);
+    expect(await hashLockCode('1234', 's1')).toBe(lock.hash);
+    expect(['1234', '12345678'].every(c => LOCK_CODE.test(c))).toBe(true);
+    expect(['123', '123456789', '12a4', ''].some(c => LOCK_CODE.test(c))).toBe(false);
+  });
+
+  it('makes you wait after three wrong codes', () => {
+    expect(lockWait({fails: 2, failAt: 1000}, 1000)).toBe(0);
+    expect(lockWait({fails: 3, failAt: 1000}, 1000)).toBe(30e3);
+    expect(lockWait({fails: 3, failAt: 1000}, 31e3)).toBe(0);
+    expect(lockWait({}, 0)).toBe(0);
   });
 });

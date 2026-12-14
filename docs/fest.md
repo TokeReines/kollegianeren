@@ -88,11 +88,13 @@ Lines that are not sales (`fest-…`, like the food club's `madklub-…`) are le
 What a tablet may do is on trust, like the rest of the tab: it can already buy in anyone's name.
 
 A party puts the kitchen's screen in front of people who are not residents. A screen signed in as
-the owner or treasurer can be locked to buying: "Lås til køb" in the account menu, offered on the
-parties panel too. Locked, the screen acts as a tablet login (`AuthService.locked`, which
-`canManage` and `manageGuard` respect) and shows "Låst til køb" in the top bar, until the login's
-password is typed again (re-authentication with Firebase, so it needs the internet). The lock is
-kept on the device, so a reload does not open it, and logging out is hidden while it is on. It
+the owner or treasurer can be locked to buying: "Lås til køb" on the parties panel, and in the
+account menu. Whoever locks it chooses a code for the lock, 4 to 8 digits (1234 will do for an
+evening): it has nothing to do with the login's password and is kept on the device only, as a
+salted hash (`interfaces/lock.ts`). Locked, the screen acts as a tablet login (`AuthService.locked`,
+which `canManage` and `manageGuard` respect) and shows "Låst til køb" in the top bar, until the code
+is typed; after 3 wrong ones each try waits 30 seconds. A reload does not open it. A forgotten code:
+"Glemt koden?" logs out, and logging in again takes the login's real email and password. The lock
 guards the app's screens only, not the rules: a shared screen is best given a tablet login of its
 own (Adgang).
 

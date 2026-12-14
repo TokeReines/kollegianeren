@@ -13,7 +13,7 @@ import {TranslatePipe} from '../../translate.pipe';
 import {AccountingService} from '../accounting/accounting.service';
 import {MobilePayComponent} from '../accounting/mobilepay.component';
 import {AuthService} from '../../services/auth.service';
-import {lockToBuying} from '../toolbar/lock';
+import {openLock} from '../toolbar/lock';
 import {PartyCardComponent} from './party-card.component';
 import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-dialogs';
 
@@ -66,9 +66,7 @@ export class PartyPanelComponent {
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(Notify);
   private readonly ref = inject(MatDialogRef<PartyPanelComponent>);
-  private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
-  protected readonly manage = this.auth.canManage;
+  protected readonly manage = inject(AuthService).canManage;
 
   // Off to Regnskab (the MobilePay number) or anywhere else: the panel goes with it.
   constructor() {
@@ -84,7 +82,7 @@ export class PartyPanelComponent {
   });
 
   protected lock() {
-    lockToBuying(this.auth, this.router);
+    openLock(this.dialog);
   }
 
   protected start() {

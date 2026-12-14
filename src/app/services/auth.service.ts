@@ -8,7 +8,7 @@ import {
 import {doc} from 'firebase/firestore';
 import {getDoc, onSnapshot} from '../read-meter';
 import {auth, db, watchDoc} from '../firebase';
-import {lockedFor} from '../interfaces/lock';
+import {ScreenLock, hashLockCode, lockWait, lockedFor, newSalt, parseLock} from '../interfaces/lock';
 
 export type Role = 'owner' | 'treasurer' | 'tablet';
 
@@ -19,7 +19,7 @@ export interface Membership {
 }
 
 const CACHE_KEY = 'kollegianeren.membership';
-// The uid of the login this device is locked to buying for, if it is (see lock()).
+// The lock on this device, if it is locked to buying (see lock()).
 const LOCK_KEY = 'kollegianeren.locked';
 
 @Injectable({providedIn: 'root'})
@@ -68,11 +68,11 @@ export class AuthService {
   readonly role = computed(() => this.membership()?.role ?? null);
 
   // "Lås til køb": an owner's or treasurer's login on a screen everyone uses, at a party say, acts as
-  // a tablet login until the login's password is typed again. Kept on the device, so a reload does
-  // not open it. It guards the app's screens only; the rules still let the login do what it may,
-  // which is why a shared screen is best given a tablet login of its own.
-  private readonly lockedUid = signal(readStored(LOCK_KEY));
-  readonly locked = computed(() => lockedFor(this.lockedUid(), this.user()?.uid));
+  // a tablet login until the code chosen when locking is typed (interfaces/lock.ts). Kept on the
+  // device, so a reload does not open it. It guards the app's screens only; the rules still let the
+  // login do what it may, which is why a shared screen is best given a tablet login of its own.
+  private readonly screenLock = signal(parseLock(readStored(LOCK_KEY)));
+  readonly locked = computed(() => lockedFor(this.screenLock(), this.user()?.uid));
 
   // Owners and treasurers manage products, residents, accounts and logins; tablets only buy. Only
   // in a kitchen that exists: the maker, or a login whose invite failed, has none to manage.
@@ -120,28 +120,44 @@ export class AuthService {
     await verifyBeforeUpdateEmail(user, newEmail);
   }
 
-  lock() {
+  async lock(code: string) {
     const uid = auth.currentUser?.uid;
     if (uid) {
-      writeStored(LOCK_KEY, uid);
-      this.lockedUid.set(uid);
+      const salt = newSalt();
+      this.setLock({uid, salt, hash: await hashLockCode(code, salt)});
     }
   }
 
-  // Opens the lock with the login's password, checked by Firebase (online only).
-  async unlock(password: string) {
-    const user = auth.currentUser;
-    if (!user?.email) {
-      throw new Error('Not signed in');
+  // Milliseconds to wait before the next try, after too many wrong codes.
+  lockWait(now = Date.now()): number {
+    const lock = this.screenLock();
+    return lock ? lockWait(lock, now) : 0;
+  }
+
+  // Opens the lock if the code is right; counts a wrong one. Works offline.
+  async unlock(code: string): Promise<boolean> {
+    const lock = this.screenLock();
+    if (!lock) {
+      return true;
     }
-    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
-    writeStored(LOCK_KEY, null);
-    this.lockedUid.set(null);
+    if (lockWait(lock) > 0) {
+      return false;
+    }
+    if (await hashLockCode(code, lock.salt) === lock.hash) {
+      this.setLock(null);
+      return true;
+    }
+    this.setLock({...lock, fails: (lock.fails ?? 0) + 1, failAt: Date.now()});
+    return false;
+  }
+
+  private setLock(lock: ScreenLock | null) {
+    writeStored(LOCK_KEY, lock && JSON.stringify(lock));
+    this.screenLock.set(lock);
   }
 
   logout() {
-    writeStored(LOCK_KEY, null);
-    this.lockedUid.set(null);
+    this.setLock(null);
     try {
       localStorage.removeItem(CACHE_KEY);
     } catch {
