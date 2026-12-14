@@ -1075,5 +1075,21 @@
   "USAGE_DO_PARTY_COPY": "Party copied as text",
   "USAGE_DO_PARTY_DELETE": "Party deleted",
   "PARTY_ON_BILL": "on {room}'s bill",
-  "PARTY_GUESTS_ON_BILL": "Guests on their host's bill"
+  "PARTY_GUESTS_ON_BILL": "Guests on their host's bill",
+  "PRODUCTS_SHRINK": "Shrinkage",
+  "PRODUCTS_STOCK_FIX_RULE": "When you correct the stock, the difference counts as shrinkage under Statistics.",
+  "PRODUCTS_COUNT": "Stock count",
+  "PRODUCTS_COUNT_INTRO": "Go through the fridge and the store room, and write how many there are of each product. Leave the box empty for products you have not counted. The difference from the stock becomes shrinkage under Statistics. Purchases made meanwhile do not count as shrinkage.",
+  "PRODUCTS_COUNTED": "Counted",
+  "PRODUCTS_COUNT_PRODUCTS": "products counted",
+  "PRODUCTS_COUNT_SAVE": "Save count",
+  "PRODUCTS_COUNT_SAVED": "The count is saved.",
+  "PRODUCTS_COUNT_DISCARD": "Discard the count?",
+  "PRODUCTS_COUNT_DISCARD_OK": "Discard",
+  "STATS_SHRINK": "Shrinkage",
+  "STATS_SHRINK_INTRO": "What stock counts found missing, at cost price.",
+  "STATS_SHRINK_TOTAL": "The last 6 months:",
+  "STATS_SHRINK_PRODUCTS": "Products with the most shrinkage",
+  "STATS_MONTH": "Month",
+  "PRODUCTS_COUNT_PRODUCT": "product counted"
 }

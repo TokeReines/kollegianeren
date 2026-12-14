@@ -46,11 +46,14 @@ import {Confirm} from '../confirm-dialog/confirm-dialog.component';
           <mat-form-field>
             <mat-label>{{ "PRODUCTS_STOCK_NOW" | translate }}</mat-label>
             <input matInput type="number" inputmode="numeric" min="0"
-                   [ngModel]="fixValue()" (ngModelChange)="fixInput.set($event)" (keydown.enter)="fix()">
+                   [ngModel]="fixValue()" (ngModelChange)="typeFix($event)" (keydown.enter)="fix()">
+            @if (fixDelta(); as d) {
+              <mat-hint>{{ "PRODUCTS_SHRINK" | translate }}: {{ d > 0 ? '+' : '' }}{{ d }} {{ "PIECES" | translate }}</mat-hint>
+            }
           </mat-form-field>
-          <button mat-stroked-button type="button" (click)="fix()" [disabled]="!whole(fixValue())">{{ "PRODUCTS_STOCK_FIX" | translate }}</button>
+          <button mat-stroked-button type="button" (click)="fix()" [disabled]="!whole(fixValue()) || !fixDelta()">{{ "PRODUCTS_STOCK_FIX" | translate }}</button>
         </div>
-        <p class="rule">{{ "PRODUCTS_STOCK_RULE" | translate }}</p>
+        <p class="rule">{{ "PRODUCTS_STOCK_RULE" | translate }} {{ "PRODUCTS_STOCK_FIX_RULE" | translate }}</p>
       }
     </mat-dialog-content>
     <mat-dialog-actions>
@@ -93,6 +96,20 @@ export class ProductStockDialogComponent {
   // What was typed in "På lager nu" (null once cleared); until then (undefined) it shows the live stock.
   protected readonly fixInput = signal<number | null | undefined>(undefined);
   protected readonly fixValue = computed(() => this.fixInput() === undefined ? this.stock() : this.fixInput());
+  // The stock when "På lager nu" was first typed in: the count is measured against it, so sales made
+  // while typing stay sold (ProductService.count).
+  private readonly fixSeen = signal<number | null>(null);
+  protected readonly fixDelta = computed(() => {
+    const n = this.fixInput(), seen = this.fixSeen();
+    return n == null || seen === null || !this.whole(n) ? 0 : Number(n) - seen;
+  });
+
+  protected typeFix(value: number | null) {
+    if (this.fixSeen() === null) {
+      this.fixSeen.set(this.stock());
+    }
+    this.fixInput.set(value);
+  }
 
   // A whole number of at least `min`.
   protected whole(v: number | null | undefined, min = 0): boolean {
@@ -110,14 +127,16 @@ export class ProductStockDialogComponent {
       this.productService.adjustStock(this.product.id, Number(this.receiveInput())).catch(this.notify.error);
       this.receiveInput.set(null);
       this.fixInput.set(undefined);
+      this.fixSeen.set(null);
     }
   }
 
   protected fix() {
-    const n = this.fixValue();
-    if (this.whole(n)) {
-      this.productService.setStock(this.product.id, Number(n)).catch(this.notify.error);
+    const n = this.fixInput(), seen = this.fixSeen();
+    if (this.whole(n) && seen !== null) {
+      this.productService.count([{product: this.product, seen, counted: Number(n)}]).catch(this.notify.error);
       this.fixInput.set(undefined);
+      this.fixSeen.set(null);
     }
   }
 

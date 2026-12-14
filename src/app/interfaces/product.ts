@@ -16,6 +16,9 @@ export interface Product {
   sold?: number;
   // What it is, for battles between the kitchens ("most beers"). Absent until a manager sets it.
   category?: ProductCategory | null;
+  // Svind: what counts of the stock found missing (negative) or extra, per month ("2026-12": -5).
+  // Counted up with every "Ret lager" and Optælling (ProductService.count), shown under Statistik.
+  shrink?: Record<string, number>;
 }
 
 export const PRODUCT_CATEGORIES = ['beer', 'cider', 'soda', 'water', 'wine', 'spirits', 'snack', 'other'] as const;
@@ -54,6 +57,67 @@ export function fitsStock(p: Pick<Product, 'stock'>, amount: number, buyers: num
 
 export function isLowStock(p: Product): boolean {
   return tracksStock(p) && p.stock <= (p.lowStock ?? LOW_STOCK_DEFAULT);
+}
+
+// The month a count goes under in Product.shrink, local time: "2026-12".
+export function monthKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// The last `n` months up to and including `now`'s, oldest first.
+export function lastMonths(now: Date, n: number): string[] {
+  return Array.from({length: n}, (_, i) => monthKey(new Date(now.getFullYear(), now.getMonth() - (n - 1 - i), 1)));
+}
+
+// What a unit of svind cost the kitchen: the cost price, or the sale price when there is none.
+function unitCost(p: Pick<Product, 'price' | 'retailPrice'>): number {
+  const cost = p.retailPrice ?? p.price;
+  return isFinite(Number(cost)) ? Number(cost) : 0;
+}
+
+export interface Shrink {
+  // Negative: missing. Positive: more than the stock said (a delivery not put in, say).
+  units: number;
+  kr: number;
+}
+
+// Svind per month over `months` (oldest first), all products together.
+export function shrinkByMonth(products: Pick<Product, 'shrink' | 'price' | 'retailPrice'>[], months: string[]): (Shrink & {month: string})[] {
+  return months.map(month => {
+    let units = 0, kr = 0;
+    for (const p of products) {
+      const n = Number(p.shrink?.[month]) || 0;
+      units += n;
+      kr += n * unitCost(p);
+    }
+    return {month, units, kr: Math.round(kr * 100) / 100};
+  });
+}
+
+// Svind per product over `months`, most missing (in kr.) first; products that came out even are left out.
+export function shrinkByProduct(products: Pick<Product, 'id' | 'name' | 'shrink' | 'price' | 'retailPrice'>[], months: string[]): (Shrink & {id: string, name: string})[] {
+  return products
+    .map(p => {
+      const units = months.reduce((sum, m) => sum + (Number(p.shrink?.[m]) || 0), 0);
+      return {id: p.id, name: p.name, units, kr: Math.round(units * unitCost(p) * 100) / 100};
+    })
+    .filter(r => r.units !== 0)
+    .sort((a, b) => a.kr - b.kr || a.units - b.units || byName(a, b));
+}
+
+// An Optælling as typed so far: per product the count and the stock seen when it was typed in (see
+// ProductService.count). Rows only for whole numbers on followed stock; units and kr. are the svind.
+export function shrinkCount<P extends Pick<Product, 'id' | 'stock' | 'price' | 'retailPrice'>>(
+  products: P[], counts: Record<string, {raw: string, seen: number}>,
+): {rows: {product: P, seen: number, counted: number, delta: number}[], units: number, kr: number} {
+  const rows = products.flatMap(product => {
+    const c = counts[product.id];
+    const raw = c?.raw.trim() ?? '';
+    return tracksStock(product) && /^\d+$/.test(raw) ? [{product, seen: c.seen, counted: Number(raw), delta: Number(raw) - c.seen}] : [];
+  });
+  const units = rows.reduce((sum, r) => sum + r.delta, 0);
+  const kr = rows.reduce((sum, r) => sum + r.delta * unitCost(r.product), 0);
+  return {rows, units, kr: Math.round(kr * 100) / 100};
 }
 
 // Sale price minus cost price, per unit.
