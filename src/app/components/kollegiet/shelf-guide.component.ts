@@ -21,6 +21,7 @@ const GROUPS = [
   template: `
     <h2 mat-dialog-title>{{ "KOL_GUIDE_TITLE" | translate }}</h2>
     <div mat-dialog-content class="guide">
+      <p class="season">{{ "KOL_GUIDE_SEASON" | translate }}</p>
       <h3>{{ "KOL_GUIDE_WON" | translate }}</h3>
       <div class="row"><span class="icon gold">🏆</span><span><b>{{ "KOL_GUIDE_WINS_NAME" | translate }}</b><br>{{ "KOL_GUIDE_WINS" | translate }}</span></div>
       <div class="row"><span class="icon gold">🗳️</span><span><b>{{ "KOL_GUIDE_TITLES_NAME" | translate }}</b><br>{{ "KOL_GUIDE_TITLES" | translate }}</span></div>
@@ -55,6 +56,7 @@ const GROUPS = [
   `,
   styles: `
     .guide { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+    .season { margin: 0; color: var(--mat-sys-on-surface-variant); }
     h3 { margin: 14px 0 2px; font: var(--mat-sys-title-small); color: var(--mat-sys-on-surface-variant); }
     .row { display: flex; align-items: flex-start; gap: 12px; padding: 6px 8px; border-radius: 12px; }
     .row.have { background: var(--mat-sys-surface-container-high); }

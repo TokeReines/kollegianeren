@@ -1094,5 +1094,9 @@
   "PRODUCTS_COUNT_OFFLINE": "Venter på forbindelse. Lageret, I tæller op imod, skal være det aktuelle.",
   "USAGE_DO_LOCK": "Skærm låst til køb",
   "USAGE_DO_UNLOCK": "Skærm låst op",
-  "BUY_NOW": "Lige nu"
+  "BUY_NOW": "Lige nu",
+  "KOL_SEASON_1": "Forår",
+  "KOL_SEASON_2": "Efterår",
+  "KOL_SEASON_PAST": "Tidligere semestre",
+  "KOL_GUIDE_SEASON": "Hylden viser det, I har fået i dette semester. Ved semesterstart (1. februar og 1. august) begynder alle forfra, og det gamle står under hylden. I topbaren bærer I det, I har fået de sidste 30 dage."
 }
