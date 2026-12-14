@@ -984,5 +984,7 @@
   "HOUSE_REMOVE_TITLE": "Fjern battlen?",
   "ACCESS_REVOKE_TITLE": "Træk invitationen tilbage?",
   "ACCESS_REVOKE_TEXT": "Koden {code} holder op med at virke.",
-  "FOOD_EXPENSE_REMOVE": "Slet udgiften?"
+  "FOOD_EXPENSE_REMOVE": "Slet udgiften?",
+  "KOL_NOTE_UNTIL": "Hænger til",
+  "KOL_RENEW": "Forlæng"
 }

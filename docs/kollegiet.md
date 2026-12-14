@@ -69,7 +69,7 @@ Every new collection is read with `kitchenLogin()`.
 | Collection | Document | Written by | Notes |
 |---|---|---|---|
 | `profiles/{kid}` | `emoji`, `colour` (one of a fixed palette), `bio` (≤ 200), `updatedAt` | managers of `kid` | What other kitchens see next to the name. |
-| `posts/{id}` | `kitchenId`, `text` (≤ 1000), `to` (null = everyone, or a kitchen id), `parentId` (null or the post replied to), `createdAt`, `hidden` | any member; `hidden` only by managers of the author kitchen or the maker | The board. Replies are posts with `parentId`, so one listener (newest 50) shows a thread. Deleting your own post is allowed for 5 minutes, like undoing a sale. |
+| `posts/{id}` | `kitchenId`, `text` (≤ 1000), `to` (null = everyone, or a kitchen id), `parentId` (null or the post replied to), `createdAt`, `keepUntil` (notes only, set by "Forlæng") | any member; `keepUntil` only by the note's own kitchen | The board. Replies are posts with `parentId`. Deleting your own post is allowed for 5 minutes, like undoing a sale; managers of the author kitchen or the maker hide it (moved to `hidden/`). A note leaves the board 14 days after its last word, or at `keepUntil`. |
 | `events/{id}` | `kitchenId`, `kind` (`openKitchen`, `party`, `dinner`, `other`), `title`, `text`, `place`, `startsAt`, `endsAt`, `invited` (`all` or a list of kitchen ids), `rsvp` (map kitchen id → `yes`, `maybe`, `no`), `createdAt`, `hidden` | the author kitchen; other kitchens change only their own `rsvp` key | Shown on the board and on the strip under the top bar when it is for you. |
 | `battles/{id}` | `kitchenId` (challenger), `title`, `metric`, `from`, `to`, `invited` (`all` or kitchen ids), `participants` (kitchen ids that joined), `createdAt`, `result` (written by the job) | the challenger creates; another kitchen may only add itself to `participants`, before `to` | See Battles. `participants` is an array so a tablet finds its live battles with one `array-contains` listener. |
 | `battleSlots/{kid}` | `s1`, `s2`, `s3` (battle ids) | a kitchen login of `kid`, in the batch that starts a battle | Three battles on or coming per kitchen that started them: a new battle takes a place whose battle has ended or was called off (the rules check it). Joining other kitchens' battles is not limited. |
@@ -129,6 +129,14 @@ show the strip all evening, so it may also be dismissed. Dismissing it updates t
        with 5 replies or 4 kitchens in it, it is two wide as well and shows four. At the bottom,
        the faces of the kitchens in it and "💬 12 svar". A post-it opens with the whole post,
        its replies and a reply field. Nothing is tilted (rotated text blurs).
+       A post-it leaves the board 14 days after the last word in it, the post or its newest
+       reply (`noteEndsAt`), so a board nobody writes on empties itself. It is not deleted, only
+       no longer shown, and does not count against the kitchen's three notes; a reply would bring
+       it back, but nobody sees it to reply. The kitchen that wrote it sees "Hænger til 28/12"
+       when it opens it, and on the post-it itself in the last 3 days, with "Forlæng": a month
+       from now, like a library loan (offered once 14 days or less are left). That sets
+       `keepUntil` on the post, the only change the rules allow to a post: by its own kitchen's
+       logins, on a note and not a reply, at most 31 days ahead.
     Phones: two papers a row.
   - **Battles:** live battles with their scoreboard and a button to join. Below that, past
     battles, then a "Udfordr" button.

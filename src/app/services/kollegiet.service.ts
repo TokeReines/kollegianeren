@@ -6,7 +6,7 @@ import {
 import {getDoc, onSnapshot} from '../read-meter';
 import {Observable, ReplaySubject, catchError, combineLatest, distinctUntilChanged, finalize, firstValueFrom, map, of, share, shareReplay, switchMap, timer} from 'rxjs';
 import {
-  Achievement, Badge, KEvent, Kudos, LIVE_HOURS_MAX, NOTES_MAX, POLL_SLOTS, Poll, liveCallId, Post, Profile, Rsvp, Standing, highfiveId,
+  Achievement, Badge, KEvent, Kudos, LIVE_HOURS_MAX, NOTES_MAX, POLL_SLOTS, Poll, liveCallId, Post, Profile, Rsvp, Standing, highfiveId, renewedUntil,
 } from '../interfaces/kollegiet';
 import {Kitchen} from '../interfaces/kitchen';
 import {dayKey} from '../interfaces/meal';
@@ -231,6 +231,13 @@ export class KollegietService {
     const batch = writeBatch(db);
     batch.delete(doc(db, collectionName, id));
     return pulsed(batch, collectionName).commit();
+  }
+
+  // "Forlæng": keeps the kitchen's own note up NOTE_RENEW_DAYS from now. One small write, no pulse:
+  // the board's listener on the notes sees it.
+  renew(id: string) {
+    this.usage.act('note-renew');
+    return updateDoc(doc(db, 'posts', id), {keepUntil: Timestamp.fromMillis(renewedUntil())});
   }
 
   // A kitchen taking its own note off the board, to put up a new one: its managers may delete their
