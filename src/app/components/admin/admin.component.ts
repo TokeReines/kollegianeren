@@ -3,9 +3,11 @@ import {DatePipe, DecimalPipe, LowerCasePipe} from '@angular/common';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {MatTooltipModule} from '@angular/material/tooltip';
-import {KitchenStats, UsageCell, UsagePeriod, UsageWho, lastActive, summarise, trend, usageDays, usageGrid, usageHours} from '../../interfaces/admin-stats';
+import {AdminProduct, KitchenStats, StockStatus, UsageCell, UsagePeriod, UsageWho, lastActive, lockedScreens, lowStock, stockStatus, summarise, trend, usageDays,
+  usageGrid, usageHours} from '../../interfaces/admin-stats';
 import {USAGE_ACTIONS, USAGE_PAGES, usageLabel} from '../../interfaces/usage';
 import {AdminService, Nightly} from '../../services/admin.service';
+import {monthKey} from '../../interfaces/product';
 import {TranslatePipe} from '../../translate.pipe';
 import {TranslateService} from '../../services/translate.service';
 import {MatButtonToggleModule} from '@angular/material/button-toggle';
@@ -29,6 +31,9 @@ export class AdminComponent {
   protected readonly loading = this.result.isLoading;
   protected readonly error = this.result.error;
   protected readonly summary = computed(() => summarise(this.stats()?.kitchens ?? []));
+  // Per kitchen: its stock, and the screens locked to buying now.
+  protected readonly stock = computed(() => new Map((this.stats()?.kitchens ?? []).map(k => [k.id, stockStatus(k.products)])));
+  protected readonly locked = computed(() => new Map((this.stats()?.kitchens ?? []).map(k => [k.id, lockedScreens(k)])));
   private readonly nightlyResult = resource({loader: () => this.admin.nightly()});
   protected readonly nightly = computed(() => this.nightlyResult.hasValue() ? this.nightlyResult.value() : null);
   protected readonly open = signal<string | null>(null);
@@ -100,6 +105,28 @@ export class AdminComponent {
 
   protected toggle(k: KitchenStats) {
     this.open.update(id => id === k.id ? null : k.id);
+  }
+
+  protected stockOf(k: KitchenStats): StockStatus | null {
+    return this.stock().get(k.id) ?? null;
+  }
+
+  protected stockTip(st: StockStatus) {
+    return `${st.low} ${this.i18n.t('ADMIN_STOCK_LOW')}, ${st.soldOut} ${this.i18n.t('PRODUCTS_SOLD_OUT')}`;
+  }
+
+  protected low(p: AdminProduct) {
+    return p.active && lowStock(p);
+  }
+
+  // This month's svind on a product, or blank when it came out even.
+  protected shrinkNow(p: AdminProduct) {
+    return p.shrink?.[monthKey(new Date())] || null;
+  }
+
+  // "Lager rettet" over 30 days, from what the app counted.
+  protected stockCounts(k: KitchenStats) {
+    return (k.usage?.d30.t.a['stock'] ?? 0) + (k.usage?.d30.m.a['stock'] ?? 0);
   }
 
   protected activeProducts(k: KitchenStats) {

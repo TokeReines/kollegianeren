@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // The maker's admin overview: how each kitchen uses Kollegianeren, as numbers per kitchen, written
 // to adminStats/latest for the app's Admin page (readable by admins only). No resident names or
-// per-resident purchases: counts, the product list and when logins were last active.
+// per-resident purchases: counts, the product list with its stock and svind, the parties as sums,
+// when logins were last active and which screens are locked to buying.
 //
 //   node admin-stats.js --project dev            # write adminStats/latest
 //   node admin-stats.js --project prod --dry     # print the summary, write nothing
 //
 // Counts are aggregation queries (1 read per 1000 documents), so a run is a few hundred reads:
-// mostly the product lists and the last 30 days of meals. Runs once a day from cron.
+// mostly the product lists, the parties and the last 30 days of meals. Runs once a day from cron.
 const { init, parseArgs } = require('./lib/firebase');
 const { dailyUsage } = require('./lib/quota');
 const { FieldPath, Timestamp } = require('firebase-admin/firestore');
@@ -87,6 +88,37 @@ function usageOf(docs, now) {
   return out;
 }
 
+// The kitchen's parties (docs/fest.md), as counts and kroner: no titles and no guests' names. Live
+// now; started in the last 30 days, with their guests and what they bought; and over every party
+// still there, what guests have bought and their hosts have not ticked as paid back.
+function partiesOf(docs, now) {
+  const round = n => Math.round(n * 100) / 100;
+  const out = { total: docs.length, live: 0, last30: 0, guests30: 0, units30: 0, kr30: 0, owedGuests: 0, owedKr: 0 };
+  for (const p of docs) {
+    const guests = Object.keys(p.get('guests') || {});
+    const tally = p.get('tally') || {};
+    const paid = p.get('paid') || {};
+    const recent = (p.get('from')?.toMillis() ?? 0) >= now - 30 * DAY;
+    if ((p.get('to')?.toMillis() ?? 0) > now) out.live++;
+    if (recent) {
+      out.last30++;
+      out.guests30 += guests.length;
+    }
+    for (const id of guests) {
+      const units = Number(tally[id]?.units) || 0, kr = Number(tally[id]?.kr) || 0;
+      if (recent) {
+        out.units30 += units;
+        out.kr30 += kr;
+      }
+      if (!(id in paid) && kr >= 0.005) {
+        out.owedGuests++;
+        out.owedKr += kr;
+      }
+    }
+  }
+  return { ...out, kr30: round(out.kr30), owedKr: round(out.owedKr) };
+}
+
 async function kitchen(k, now) {
   const ref = k.ref;
   const purchases = ref.collection('purchases');
@@ -129,8 +161,10 @@ async function kitchen(k, now) {
   const versions = new Map((await get(ref.collection('appVersions'))).map(v => [v.id, v]));
   const withBuild = (uid, info) => {
     const v = versions.get(uid);
+    // The screens locked to buying with this login (Lås til køb), by when each was locked, oldest first.
+    const locked = Object.values(v?.get('locks') || {}).filter(t => t?.toMillis).sort((a, b) => a.toMillis() - b.toMillis());
     return info && { ...info, build: v?.get('build') ?? null, loadedAt: v?.get('loadedAt') ?? null,
-      latest: v && liveBuild ? v.get('build') === liveBuild : null };
+      latest: v && liveBuild ? v.get('build') === liveBuild : null, locked };
   };
   const logins = (await Promise.all([
     loginInfo(k.id, 'owner').then(i => withBuild(k.id, i)),
@@ -144,6 +178,8 @@ async function kitchen(k, now) {
     await Promise.all(old.map(d => d.ref.delete()));
   }
 
+  const parties = partiesOf(await get(ref.collection('parties')), now);
+
   const invites = await get(db.collection('invites').where('kitchenId', '==', k.id));
   const links = await count(db.collection('residentLinks').where('kitchenId', '==', k.id));
 
@@ -153,8 +189,10 @@ async function kitchen(k, now) {
     residents: { total: residents, active, movedOut, anonymised },
     products: products.map(p => ({
       name: p.get('name') || '', price: p.get('price') ?? null, retailPrice: p.get('retailPrice') ?? null,
-      stock: p.get('stock') ?? null, sold: p.get('sold') ?? null, active: p.get('active') !== false,
+      stock: p.get('stock') ?? null, lowStock: p.get('lowStock') ?? null, sold: p.get('sold') ?? null,
+      active: p.get('active') !== false, shrink: p.get('shrink') ?? null,
     })).sort((a, b) => Number(b.active) - Number(a.active) || (b.sold ?? 0) - (a.sold ?? 0)),
+    parties,
     purchases: { today, last7, prev7, last30, lastAt: lastPurchase ? lastPurchase.get('timestamp') : null },
     meals: {
       eaten30: eaten.length, eaters30: eaten.reduce((n, m) => n + (m.get('signups') || []).length, 0),
