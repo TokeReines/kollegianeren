@@ -1062,7 +1062,7 @@
   "LOCK_OPEN_TEXT": "The screen is locked so it can only be used to buy. Type the code chosen when it was locked.",
   "PARTY_LOCK_HINT": "Is the screen out at the party? Lock it so the guests can only buy.",
   "LOCK_DO": "Lock",
-  "LOCK_TEXT": "The screen can then only be used to buy. Choose a code, say 1234, that you will need to unlock it again. It has nothing to do with the login and is kept on this screen only.",
+  "LOCK_TEXT": "The screen can then only be used for the beer system. Everything else is greyed out and cannot be opened. Choose a code, say 1234, that you will need to unlock it again. It has nothing to do with the login and is kept on this screen only.",
   "LOCK_CODE": "Code for the lock",
   "LOCK_CODE_HINT": "4 to 8 digits",
   "LOCK_CODE_AGAIN": "Repeat the code",
@@ -1070,5 +1070,7 @@
   "LOCK_WRONG": "Wrong code.",
   "LOCK_WAIT": "Too many wrong codes. Try again in {s} seconds.",
   "LOCK_FORGOT": "Forgot the code?",
-  "LOCK_FORGOT_TEXT": "Log out, and log in again with the kitchen's email and password. That removes the lock."
+  "LOCK_FORGOT_TEXT": "Log out, and log in again with the kitchen's email and password. That removes the lock.",
+  "LOCK_TABLET_TIP": "Does the screen stay in the kitchen? Better give it a tablet login under Access. It never sees the accounts or changes products and residents, lock or no lock.",
+  "LOCK_TABLET_TIP_LINK": "Go to Access"
 }

@@ -73,6 +73,9 @@ export class AuthService {
   // login do what it may, which is why a shared screen is best given a tablet login of its own.
   private readonly screenLock = signal(parseLock(readStored(LOCK_KEY)));
   readonly locked = computed(() => lockedFor(this.screenLock(), this.user()?.uid));
+  // For the guards: once Firebase has restored the session, so a reload straight onto a page is
+  // stopped too.
+  readonly locked$: Observable<boolean> = this.user$.pipe(map(user => lockedFor(this.screenLock(), user?.uid)));
 
   // Owners and treasurers manage products, residents, accounts and logins; tablets only buy. Only
   // in a kitchen that exists: the maker, or a login whose invite failed, has none to manage.

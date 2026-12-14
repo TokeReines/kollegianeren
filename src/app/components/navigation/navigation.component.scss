@@ -91,3 +91,11 @@
     padding: 1px 0 2px;
   }
 }
+
+// Locked to buying: shown, greyed out, not clickable.
+.rail-item.locked,
+.mat-mdc-list-item.locked {
+  opacity: .38;
+  pointer-events: none;
+  cursor: default;
+}

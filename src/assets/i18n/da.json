@@ -1062,7 +1062,7 @@
   "LOCK_OPEN_TEXT": "Skærmen er låst, så den kun kan bruges til at købe. Skriv koden, der blev valgt, da den blev låst.",
   "PARTY_LOCK_HINT": "Står skærmen fremme til festen? Lås den, så gæsterne kun kan købe.",
   "LOCK_DO": "Lås",
-  "LOCK_TEXT": "Skærmen kan så kun bruges til at købe. Vælg en kode, fx 1234, som I skal bruge for at låse op igen. Den har intet med login at gøre og gemmes kun på denne skærm.",
+  "LOCK_TEXT": "Så kan skærmen kun bruges til Ølsystem. Alt andet er gråt og kan ikke åbnes. Vælg en kode, fx 1234, som I skal bruge for at låse op igen. Den har intet med login at gøre og gemmes kun på denne skærm.",
   "LOCK_CODE": "Kode til låsen",
   "LOCK_CODE_HINT": "4 til 8 cifre",
   "LOCK_CODE_AGAIN": "Gentag koden",
@@ -1070,5 +1070,7 @@
   "LOCK_WRONG": "Forkert kode.",
   "LOCK_WAIT": "For mange forkerte koder. Prøv igen om {s} sekunder.",
   "LOCK_FORGOT": "Glemt koden?",
-  "LOCK_FORGOT_TEXT": "Log ud, og log ind igen med køkkenets email og adgangskode. Så er låsen væk."
+  "LOCK_FORGOT_TEXT": "Log ud, og log ind igen med køkkenets email og adgangskode. Så er låsen væk.",
+  "LOCK_TABLET_TIP": "Står skærmen fast i køkkenet? Opret hellere et tablet-login til den under Adgang. Det kan aldrig se regnskab eller ændre produkter og beboere, heller ikke uden lås.",
+  "LOCK_TABLET_TIP_LINK": "Gå til Adgang"
 }

@@ -30,6 +30,12 @@ export function openLock(dialog: MatDialog) {
       <h2 mat-dialog-title>{{ "LOCK" | translate }}</h2>
       <mat-dialog-content>
         <p class="hint">{{ "LOCK_TEXT" | translate }}</p>
+        <!-- The lock is for an evening; a screen that stays in the kitchen wants a login of its own. -->
+        <div class="tip">
+          <mat-icon>tablet_mac</mat-icon>
+          <span>{{ "LOCK_TABLET_TIP" | translate }}</span>
+          <button mat-button type="button" (click)="toAccess()">{{ "LOCK_TABLET_TIP_LINK" | translate }}</button>
+        </div>
         <mat-form-field class="full code">
           <mat-label>{{ "LOCK_CODE" | translate }}</mat-label>
           <input matInput name="code" inputmode="numeric" autocomplete="off" maxlength="8" [(ngModel)]="code" cdkFocusInitial>
@@ -51,6 +57,11 @@ export function openLock(dialog: MatDialog) {
     .hint { color: var(--mat-sys-on-surface-variant); margin-top: 0; }
     .full { width: 100%; }
     .error { color: var(--mat-sys-error); margin: 0; }
+    .tip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 6px 10px 12px; margin-bottom: 16px;
+      border-radius: 12px; background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container);
+      font: var(--mat-sys-body-medium); }
+    .tip span { flex: 1; min-width: 200px; }
+    .tip button { margin-left: auto; }
     ${CODE_STYLE}
   `,
 })
@@ -61,6 +72,11 @@ export class LockDialogComponent {
   private readonly ref = inject(MatDialogRef<LockDialogComponent>);
   protected readonly code = signal('');
   protected readonly again = signal('');
+
+  protected toAccess() {
+    this.ref.close();
+    void this.router.navigateByUrl('/access');
+  }
 
   protected valid() {
     return LOCK_CODE.test(this.code()) && this.again() === this.code();
