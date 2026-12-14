@@ -137,9 +137,8 @@ export class AuthService {
     return lock ? lockWait(lock, now) : 0;
   }
 
-  // Opens the lock if the code is right; counts a wrong one. Works offline. With open false it only
-  // checks the code: for what a locked screen may do with it, like adding a guest.
-  async unlock(code: string, open = true): Promise<boolean> {
+  // Opens the lock if the code is right; counts a wrong one. Works offline.
+  async unlock(code: string): Promise<boolean> {
     const lock = this.screenLock();
     if (!lock) {
       return true;
@@ -148,7 +147,7 @@ export class AuthService {
       return false;
     }
     if (await hashLockCode(code, lock.salt) === lock.hash) {
-      this.setLock(open ? null : {...lock, fails: 0});
+      this.setLock(null);
       return true;
     }
     this.setLock({...lock, fails: (lock.fails ?? 0) + 1, failAt: Date.now()});

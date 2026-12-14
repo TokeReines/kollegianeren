@@ -1047,7 +1047,6 @@
   "LOCK_FORGOT_TEXT": "Log out, and log in again with the kitchen's email and password. That removes the lock.",
   "LOCK_TABLET_TIP": "Does the screen stay in the kitchen? Better give it a tablet login under Access. It never sees the accounts or changes products and residents, lock or no lock.",
   "LOCK_TABLET_TIP_LINK": "Go to Access",
-  "LOCK_CHECK_TEXT": "The screen is locked. Type the lock's code to add a guest.",
   "PARTY_MESSAGE": "Hi {name}. Thanks for {party}. You bought {units} pcs. for {kr} kr. on my bill. Please send me the amount on MobilePay. Thanks!",
   "PARTY_COPY_SUMMARY": "Copy summary",
   "PARTY_COPY_HOST": "Copy a summary of the host's guests",

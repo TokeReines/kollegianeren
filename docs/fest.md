@@ -96,9 +96,11 @@ do for an evening): it has nothing to do with the login's password and is kept o
 as a salted hash (`interfaces/lock.ts`). Locked, the screen acts as a tablet login
 (`AuthService.locked`, which `canManage` and `manageGuard` respect), only Ølsystem can be opened,
 and "Låst til køb" shows in the top bar until the code is typed; after 3 wrong ones each try waits
-30 seconds. A locked screen cannot make, rename or delete a party, tick or copy anything, and adding
-a guest asks for the lock's code (`lockCodeOk`): a made-up guest would drink on a host's bill.
-Stopping and opening again stay, as anyone can undo them. A reload does not open it. A forgotten
+30 seconds. A locked screen buys, and takes back its own purchases of the last minute, and that is
+all: the party strip only shows the party (no panel, no "Tilføj gæst"), the parties and battles
+buttons are gone, the battle tickers do nothing and a live call from another kitchen cannot be
+answered. Adding a guest, stopping a party and the rest take the lock off first. A reload does not
+open it. A forgotten
 code: "Glemt koden?" logs out, and logging in again takes the login's real email and password. The
 lock guards the app's screens only, not the rules: a shared screen is best given a tablet login of
 its own (Adgang).

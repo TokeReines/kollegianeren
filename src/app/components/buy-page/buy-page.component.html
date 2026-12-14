@@ -8,6 +8,8 @@
     <span class="what"><b>{{ e.title }}</b>
       <span class="hint">@if (e.place) { {{ e.place }} · }{{ "KOL_LIVE_UNTIL" | translate }} {{ e.endsAt.toDate() | date:'HH:mm' }}</span></span>
     <app-who-is-coming [event]="e" />
+    <!-- A screen locked to buying only shows the call: answering is the kitchen's, not the guests'. -->
+    @if (!locked()) {
     @if (moreCalls()) {
       <a mat-button routerLink="/kollegiet" [queryParams]="{tab: 'board'}">+{{ moreCalls() }} {{ "KOL_LIVE_MORE" | translate }}</a>
     }
@@ -16,6 +18,7 @@
     </button>
     @if (!coming) {
       <button mat-icon-button (click)="notNow(e)" [attr.aria-label]="'NOTICE_DISMISS' | translate"><mat-icon>close</mat-icon></button>
+    }
     }
   </div>
 }
@@ -29,9 +32,9 @@
 }
 
 @if (featuredBattle(); as b) {
-  <div class="battles">
+  <div class="battles" [inert]="locked()">
     <app-battle-ticker [battle]="b" />
-    @if (liveBattles().length > 1) {
+    @if (liveBattles().length > 1 && !locked()) {
       <a mat-stroked-button class="more-battles" routerLink="/kollegiet" [queryParams]="{tab: 'battles'}">
         +{{ liveBattles().length - 1 }} {{ (liveBattles().length === 2 ? "KOL_MORE_BATTLE" : "KOL_MORE_BATTLES") | translate }}
       </a>
@@ -40,14 +43,14 @@
 }
 
 @for (b of houseBattles(); track b.id) {
-  <div class="battles">
+  <div class="battles" [inert]="locked()">
     <app-house-ticker [battle]="b" (opened)="openBattles()" />
   </div>
 }
 
 @for (p of liveParties(); track p.id) {
   <div class="battles">
-    <app-party-strip [party]="p" (opened)="openParties()" (addGuest)="addGuest(p)" />
+    <app-party-strip [party]="p" [locked]="locked()" (opened)="openParties()" (addGuest)="addGuest(p)" />
   </div>
 }
 
@@ -55,8 +58,10 @@
   <section class="pane" [attr.aria-label]="'BUY_PRODUCTS' | translate">
     <header>
       <h2>{{ "BUY_PRODUCTS" | translate }}</h2>
-      <button mat-button class="history" (click)="openBattles()" [attr.aria-label]="'HOUSE_BUTTON' | translate"><mat-icon>emoji_events</mat-icon> <span class="wide">{{ "HOUSE_BUTTON" | translate }}</span></button>
-      <button mat-button class="history" (click)="openParties()" [attr.aria-label]="'PARTY_BUTTON' | translate"><mat-icon>celebration</mat-icon> <span class="wide">{{ "PARTY_BUTTON" | translate }}</span></button>
+      @if (!locked()) {
+        <button mat-button class="history" (click)="openBattles()" [attr.aria-label]="'HOUSE_BUTTON' | translate"><mat-icon>emoji_events</mat-icon> <span class="wide">{{ "HOUSE_BUTTON" | translate }}</span></button>
+        <button mat-button class="history" (click)="openParties()" [attr.aria-label]="'PARTY_BUTTON' | translate"><mat-icon>celebration</mat-icon> <span class="wide">{{ "PARTY_BUTTON" | translate }}</span></button>
+      }
       <button mat-button class="history" (click)="openHistory()" [attr.aria-label]="'BEERSYSTEM_HISTORY' | translate"><mat-icon>history</mat-icon> <span class="wide">{{ "BEERSYSTEM_HISTORY" | translate }}</span></button>
     </header>
     <div class="grid products">
