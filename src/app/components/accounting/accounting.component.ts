@@ -26,6 +26,7 @@ import {GUESTS_ID} from '../../interfaces/party';
 import {PartyService} from '../../services/party.service';
 import {UsageService} from '../../services/usage.service';
 import {AccountingService} from './accounting.service';
+import {MobilePayComponent} from './mobilepay.component';
 
 // Product columns get a prefix, so a product called "name" or "total" cannot clash.
 const PRODUCT = 'p:';
@@ -33,7 +34,7 @@ const PRODUCT = 'p:';
 // The treasurer's view: what each resident bought in a period, and the total to collect.
 @Component({
   selector: 'app-accounting',
-  imports: [DecimalPipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDatepickerModule, MatFormFieldModule,
+  imports: [MobilePayComponent, DecimalPipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDatepickerModule, MatFormFieldModule,
     MatIconModule, MatInputModule, MatMenuModule, MatSortModule, MatTableModule, MatTooltipModule, TranslatePipe],
   templateUrl: './accounting.component.html',
   styleUrl: './accounting.component.scss',
@@ -49,8 +50,6 @@ export class AccountingComponent {
   protected readonly guestsOpen = inject(PartyService).open;
   protected readonly isGuests = (row: AccountRow) => row.userId === GUESTS_ID;
   protected readonly hasGuests = computed(() => this.accounts().rows.some(r => this.isGuests(r)));
-  // "Beboere med køb": the guests' line is not a resident.
-  protected readonly residentCount = computed(() => this.accounts().rows.filter(r => !this.isGuests(r)).length);
 
   // Siden sidste afregning: from the day after the newest period someone was marked paid for.
   private readonly settledTo = toSignal(this.accounting.lastSettled$, {initialValue: null});
@@ -134,12 +133,6 @@ export class AccountingComponent {
     this.usage.act('accounting-message');
     const period = `${this.from().getDate()}/${this.from().getMonth() + 1} ${this.i18n.t('FOOD_TO')} ${this.to().getDate()}/${this.to().getMonth() + 1}`;
     this.notify.copy(paymentMessage(row, period, this.mobilePay(), k => this.i18n.t(k)), this.i18n.t('ACCOUNTING_MESSAGE_COPIED'));
-  }
-
-  protected saveMobilePay(value: string) {
-    if (value.trim() !== this.mobilePay()) {
-      this.accounting.saveMobilePay(value).catch(this.notify.error);
-    }
   }
 
   protected choose(period: Period | 'sinceSettled' | 'custom') {

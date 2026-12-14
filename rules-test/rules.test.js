@@ -404,7 +404,7 @@ test('house battles: tablets start, sign up and score while it is on; nothing el
   await assertSucceeds(deleteDoc(later));
 });
 // Parties with guests (PartyService, PurchaseService.sell): any login makes one and sells to its guests; settling is the managers'.
-test('parties: tablets make one, add guests and sell to them with the count in the same batch; only managers settle, move to a host and delete a used one', async () => {
+test('parties: tablets make one, add guests and sell to them with the count in the same batch; only managers settle, move to a host and remove a used one once all are settled', async () => {
   const now = Date.now();
   const fields = (extra = {}) => ({ title: 'Nytårsfest', from: Timestamp.fromMillis(now - 60e3), to: Timestamp.fromMillis(now + 6 * 3600e3),
     guests: {}, tally: {}, settled: {}, createdAt: serverTimestamp(), ...extra });
@@ -471,6 +471,13 @@ test('parties: tablets make one, add guests and sell to them with the count in t
   await assertFails(deleteDoc(party(tab)));
   const empty = await assertSucceeds(addDoc(col(tab), fields()));
   await assertSucceeds(deleteDoc(doc(tab, 'kitchens', A, 'parties', empty.id)));
+  // A used one goes only when it is over and everyone who bought is settled; the tablet stops it.
+  await assertFails(deleteDoc(party(owner)));
+  await assertSucceeds(updateDoc(party(tab), { to: serverTimestamp() }));
+  await assertSucceeds(updateDoc(party(tab), { 'tally.g2abc234': { units: 1, kr: 6 } }));
+  await assertFails(deleteDoc(party(owner)));
+  await assertSucceeds(updateDoc(party(owner), { 'settled.g2abc234': { how: 'paid', kr: 6, at: serverTimestamp() } }));
+  await assertFails(deleteDoc(party(tab)));
   await assertSucceeds(deleteDoc(party(owner)));
 });
 test('removing a member cannot be undone by replaying the old invite', async () => {

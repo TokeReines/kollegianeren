@@ -47,7 +47,7 @@
 
 @for (p of liveParties(); track p.id) {
   <div class="battles">
-    <app-party-strip [party]="p" (opened)="openParties()" />
+    <app-party-strip [party]="p" (opened)="openParties()" (addGuest)="addGuest(p)" />
   </div>
 }
 
@@ -79,14 +79,14 @@
 
   <section class="pane residents-pane" [attr.aria-label]="'BUY_RESIDENTS' | translate">
     <header>
-      <h2>{{ "BUY_RESIDENTS" | translate }}</h2>
+      <!-- With guests at a party they come first, under this heading, and the residents under their own. -->
+      <h2>{{ (guests().length ? "PARTY_GUESTS" : "BUY_RESIDENTS") | translate }}</h2>
       @if (buyers().length) {
         <span class="chosen">{{ buyers().length }} {{ "BUY_CHOSEN" | translate }}</span>
       }
     </header>
     <div class="grid residents">
       @if (guests().length) {
-        <h3 class="group">{{ "PARTY_GUESTS" | translate }}</h3>
         @for (g of guests(); track g.key) {
           <button type="button" class="tile resident guest" [class.selected]="isBuyer(g.key)" [attr.aria-pressed]="isBuyer(g.key)"
                   [attr.aria-label]="g.name + ', ' + ('PARTY_GUEST_OF' | translate) + ' ' + hostRoom(g)"
@@ -94,7 +94,7 @@
             <app-resident-avatar [resident]="g" [size]="48" />
             <span class="text">
               <span class="name">{{ g.name }}</span>
-              <span class="room">{{ "PARTY_GUEST_OF" | translate }} {{ hostRoom(g) }}</span>
+              <span class="room">{{ hostRoom(g) }}</span>
             </span>
           </button>
         }

@@ -14,7 +14,7 @@ Logic: `src/app/interfaces/party.ts` (tested in `party.spec.ts`). I/O: `PartySer
 
 | Field | What |
 | --- | --- |
-| `title`, `from`, `to` | Its name and when it is on. At most 72 hours. |
+| `title`, `from`, `to` | Its name, when it started and when it stops (see The evening). At most 72 hours. |
 | `guests` | Per guest id: `name` and `hostId`, the resident who brought them. At most 60. |
 | `tally` | Per guest id: `units` and `kr` bought so far. |
 | `settled` | Per guest id: `how` (`paid` or `host`), the `kr` settled, and `at`. |
@@ -33,18 +33,25 @@ inside the kitchen does not: it is between residents.
 ## The evening
 
 - **Making one:** the "Fest" button on the buy page, by "Battle" and "Seneste køb". Any of the
-  kitchen's logins, the tablet too: a guest who turns up at two at night is added there and then.
+  kitchen's logins, the tablet too. A party has no times to fill in: it starts now and runs until
+  someone stops it. A guest who turns up at two at night is added there and then ("Tilføj gæst" on
+  the strip or the card).
 - **While it is on:** a strip above the buy page, and the guests above the residents under
-  "Gæster", each with "gæst hos" and the host's room. A guest is chosen like a resident, also
-  together with residents.
-- **Afterwards:** the guests leave the buy page when the party ends. The party stays in the list
-  until it is closed.
+  "Gæster", each with the host's room. A guest is chosen like a resident, also together with
+  residents.
+- **Stopping:** "Stop festen" on the card, by any login (the tablet too), sets `to` to now. The
+  guests leave the buy page, and settling starts. Forgotten, it stops by itself at the first noon at
+  least 12 hours after the start (`autoEnd`), so a party going past midnight is never cut short and
+  the guests do not stop buying because the party ran out. "Åbn igen" opens it until the next such
+  noon, within 72 hours of the start (`reopenEnd`), for a guest who still wants to buy.
+- **Afterwards:** the party stays in the list until it is closed.
 
 ## Settling
 
 On the party's card, guest by guest. Everyone sees the amounts and can copy the message to a guest
-(what they bought, the amount, and the kitchen's MobilePay number from Regnskab). The rest is the
-treasurer's and the owner's:
+(what they bought, the amount, and the kitchen's MobilePay number). The number is shown at the top
+of the parties panel and of Regnskab, and the treasurer changes it in either place. The rest is the
+treasurer's and the owner's, once the party is stopped:
 
 - **Betalt:** the guest paid the kitchen. `settled` gets `paid` and the amount.
 - **På værtens regning:** the amount moves to the host's bill. Two lines in `purchases` under the
@@ -55,8 +62,10 @@ treasurer's and the owner's:
   `removed`, like a food club bill.
 - A purchase made or taken back after a guest was settled shows as a difference on the guest; the
   treasurer undoes the settling and settles again.
-- **Afslut festen:** once it is over and nothing is open, the treasurer closes it, which deletes the
-  document and the guests' names with it. A party nobody bought at can be deleted by anyone.
+- **Afslut festen:** once it is stopped and every guest who bought is settled, the treasurer closes
+  it, which deletes the document and the guests' names with it. The purchases are never deleted:
+  they stay on the guests' line in Regnskab (and on the host's, for a move). A party nobody bought
+  at can be deleted by anyone.
 
 **Regnskab** shows the guests' line with what is still open on the parties and a link to them, in
 place of the tick the residents have: it is settled on the parties, not per period. It is left out
@@ -69,7 +78,9 @@ Lines that are not sales (`fest-…`, like the food club's `madklub-…`) are le
 
 - `parties`: every login of the kitchen reads, creates (empty `tally` and `settled`), and updates
   everything but `settled`; only managers change `settled`. Deleting: anyone while `tally` is
-  empty, otherwise managers.
+  empty, otherwise managers only, and only once `to` is past and every guest in `tally` is in
+  `settled`. `PartyService.close` first drops tally entries that came back to nothing (a guest whose
+  purchases were all taken back), so they do not block it.
 - `purchases`: `party` and `guest` are allowed only together and only with `userId` `guests`. A
   negative price is allowed only on a food club bill or a guest move, and a guest move only for
   managers.

@@ -1,10 +1,10 @@
 import {Injectable, computed, inject} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
-import {addDoc, deleteDoc, deleteField, doc, limit, orderBy, query, serverTimestamp, updateDoc, where, writeBatch} from 'firebase/firestore';
+import {Timestamp, addDoc, deleteDoc, deleteField, doc, limit, orderBy, query, serverTimestamp, updateDoc, where, writeBatch} from 'firebase/firestore';
 import {Observable} from 'rxjs';
 import {db, snapshotOptions, watch} from '../firebase';
 import {
-  GuestRow, Party, PartyFields, PartyGuest, liveGuests, moveLines, moveProductId, newGuestId, openOnParties, partyState,
+  GuestRow, Party, PartyGuest, autoEnd, liveGuests, moveLines, moveProductId, newGuestId, openOnParties, partyState, reopenEnd,
 } from '../interfaces/party';
 import {Purchase} from '../interfaces/purchase';
 import {User} from '../interfaces/user';
@@ -46,15 +46,30 @@ export class PartyService {
   // Kroner not yet settled on any party, for Regnskab's line of guests.
   readonly open = computed(() => openOnParties(this.parties()));
 
-  create(fields: PartyFields, guests: PartyGuest[]) {
+  // On from now (a little back, so the guests are there whatever a screen's clock says) until
+  // someone stops it, or autoEnd.
+  create(title: string, guests: PartyGuest[]) {
     this.usage.act('party');
+    const now = Date.now();
     return addDoc(kitchenCollection(this.auth.currentKitchenId, 'parties'), {
-      ...fields, guests: Object.fromEntries(guests.map(g => [newGuestId(), g])), tally: {}, settled: {}, createdAt: serverTimestamp(),
+      title, from: Timestamp.fromMillis(now - 30e3), to: Timestamp.fromMillis(autoEnd(now)),
+      guests: Object.fromEntries(guests.map(g => [newGuestId(), g])), tally: {}, settled: {}, createdAt: serverTimestamp(),
     });
   }
 
-  update(party: Party, fields: PartyFields) {
-    return updateDoc(this.ref(party), fields);
+  rename(party: Party, title: string) {
+    return updateDoc(this.ref(party), {title});
+  }
+
+  // The party is over: its guests leave the buy page on every screen. Any login may, the tablet too.
+  stop(party: Party) {
+    return updateDoc(this.ref(party), {to: serverTimestamp()});
+  }
+
+  // Stopped too early, or someone turned up after all.
+  reopen(party: Party) {
+    const end = reopenEnd(party);
+    return end ? updateDoc(this.ref(party), {to: Timestamp.fromMillis(end)}) : Promise.resolve();
   }
 
   addGuest(party: Party, guest: PartyGuest) {
@@ -98,9 +113,16 @@ export class PartyService {
     return batch.commit();
   }
 
-  // Deletes the party, and the guests' names with it. Their purchases stay in Regnskab.
-  close(party: Party) {
+  // Removes the party, and the guests' names with it. Their purchases are not touched: they stay on
+  // the guests' line in Regnskab. The rules want everyone in the tally settled, so a guest whose
+  // purchases were all taken back leaves the tally first.
+  async close(party: Party) {
     this.usage.act('party-close');
+    const nothing = Object.entries(party.tally ?? {})
+      .filter(([id, t]) => !party.settled?.[id] && !Number(t.units) && Math.abs(Number(t.kr) || 0) < 0.005).map(([id]) => `tally.${id}`);
+    if (nothing.length) {
+      await updateDoc(this.ref(party), Object.fromEntries(nothing.map(path => [path, deleteField()])));
+    }
     return deleteDoc(this.ref(party));
   }
 

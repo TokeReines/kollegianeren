@@ -1,5 +1,8 @@
 <div class="page">
-  <h1>{{ "MENU_ACCOUNTING" | translate }}</h1>
+  <div class="title">
+    <h1>{{ "MENU_ACCOUNTING" | translate }}</h1>
+    <app-mobilepay />
+  </div>
 
   <div class="periods">
     <mat-button-toggle-group [value]="period()" (change)="choose($event.value)" [attr.aria-label]="'ACCOUNTING_PERIOD' | translate" hideSingleSelectionIndicator>
@@ -19,18 +22,24 @@
   </div>
 
   @let a = accounts();
-  <div class="tiles">
-    <div class="tile"><div class="value">{{ a.sums.total | number:'1.2-2' }} kr.</div><div class="label">{{ "ACCOUNTING_TO_COLLECT" | translate }}</div></div>
-    <div class="tile"><div class="value">{{ residentCount() }}</div><div class="label">{{ "ACCOUNTING_RESIDENTS" | translate }}</div></div>
-    <div class="tile"><div class="value">{{ a.sums.purchases }}</div><div class="label">{{ "STATS_PURCHASES" | translate }}</div></div>
-    <div class="tile"><div class="value">{{ a.sums.allUnits }}</div><div class="label">{{ "STATS_UNITS" | translate }}</div></div>
+  <!-- What there is to collect, and for a period that is over, how far the kitchen has come. The
+       counts of purchases and units are in the table's last row and in Statistik. -->
+  <div class="summary">
+    <div class="total">
+      <span class="value">{{ a.sums.total | number:'1.2-2' }} kr.</span>
+      <span class="label">{{ "ACCOUNTING_TO_COLLECT" | translate }}</span>
+    </div>
     @if (ended()) {
-      <div class="tile">
-        <div class="value">{{ paidCount() }} <span class="of">/ {{ owingCount() }}</span></div>
-        <div class="label">{{ "ACCOUNTING_PAID_COUNT" | translate }} · {{ outstanding() | number:'1.2-2' }} kr. {{ "ACCOUNTING_OUTSTANDING" | translate }}</div>
+      <div class="progress">
+        <span class="label"><b>{{ paidCount() }}</b> {{ "ACCOUNTING_OF" | translate }} {{ owingCount() }} {{ "ACCOUNTING_PAID_COUNT" | translate }}
+          @if (outstanding() > 0) { · <b class="due">{{ outstanding() | number:'1.2-2' }} kr.</b> {{ "ACCOUNTING_OUTSTANDING" | translate }} }
+        </span>
+        <div class="bar" role="progressbar" [attr.aria-valuenow]="paidCount()" aria-valuemin="0" [attr.aria-valuemax]="owingCount()">
+          <div [style.width.%]="owingCount() ? paidCount() * 100 / owingCount() : 0"></div>
+        </div>
       </div>
     } @else {
-      <div class="tile note"><div class="label">{{ "ACCOUNTING_PAID_LATER" | translate }}</div></div>
+      <span class="label later">{{ "ACCOUNTING_PAID_LATER" | translate }}</span>
     }
   </div>
 
@@ -51,11 +60,6 @@
       </mat-button-toggle-group>
     }
     <span class="fill-space"></span>
-    <!-- The number the copied messages ask residents to pay to; saved for the kitchen. -->
-    <mat-form-field class="mobilepay" subscriptSizing="dynamic">
-      <mat-label>{{ "ACCOUNTING_MOBILEPAY" | translate }}</mat-label>
-      <input matInput #mp [value]="mobilePay()" (blur)="saveMobilePay(mp.value)" (change)="saveMobilePay(mp.value)" (keydown.enter)="mp.blur()" inputmode="numeric" maxlength="20" autocomplete="off">
-    </mat-form-field>
     <button mat-flat-button [matMenuTriggerFor]="exportMenu" [disabled]="!a.rows.length">
       <mat-icon>download</mat-icon> {{ "ACCOUNTING_EXPORT" | translate }}
     </button>

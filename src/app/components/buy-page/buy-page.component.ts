@@ -9,7 +9,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {Product, fitsStock, isLowStock, stockLeft} from '../../interfaces/product';
-import {GuestBuyer, guestKey} from '../../interfaces/party';
+import {GuestBuyer, Party, PartyGuest, guestKey} from '../../interfaces/party';
 import {User, byRoom} from '../../interfaces/user';
 import {ProductService} from '../../services/product.service';
 import {PurchaseService} from '../../services/purchase.service';
@@ -171,7 +171,7 @@ export class BuyPageComponent {
     return this.buyerIds().includes(id);
   }
 
-  // "gæst hos 328": the room of the resident who brought the guest.
+  // The room of the resident who brought the guest: under "Gæster", that says whose guest it is.
   protected hostRoom(guest: GuestBuyer): string {
     const hostId = this.party.parties().find(p => p.id === guest.partyId)?.guests[guest.guestId]?.hostId;
     return this.residents().find(u => u.id === hostId)?.room ?? '';
@@ -261,6 +261,13 @@ export class BuyPageComponent {
   protected async openParties() {
     const {PartyPanelComponent} = await import('../party/party-panel.component');
     this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});
+  }
+
+  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name.
+  protected async addGuest(party: Party) {
+    const {GuestDialogComponent} = await import('../party/party-dialogs');
+    this.dialog.open(GuestDialogComponent, {width: '520px', maxWidth: '94vw', data: party})
+      .afterClosed().subscribe((guest?: PartyGuest) => guest && this.party.addGuest(party, guest).catch(this.notify.error));
   }
 
   private onlyLeft(product: Product): string {

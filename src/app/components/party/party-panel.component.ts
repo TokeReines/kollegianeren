@@ -1,7 +1,8 @@
 import {Component, computed, inject} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
-import {map} from 'rxjs';
-import {MatDialog, MatDialogModule} from '@angular/material/dialog';
+import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
+import {filter, map} from 'rxjs';
+import {MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
+import {NavigationStart, Router} from '@angular/router';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {partyState} from '../../interfaces/party';
@@ -10,6 +11,7 @@ import {PartyService} from '../../services/party.service';
 import {millis} from '../../time';
 import {TranslatePipe} from '../../translate.pipe';
 import {AccountingService} from '../accounting/accounting.service';
+import {MobilePayComponent} from '../accounting/mobilepay.component';
 import {PartyCardComponent} from './party-card.component';
 import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-dialogs';
 
@@ -18,13 +20,13 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
 // On now first, then coming, then the ones not yet closed.
 @Component({
   selector: 'app-party-panel',
-  imports: [MatDialogModule, MatButtonModule, MatIconModule, TranslatePipe, PartyCardComponent],
+  imports: [MobilePayComponent, MatDialogModule, MatButtonModule, MatIconModule, TranslatePipe, PartyCardComponent],
   template: `
     <h2 mat-dialog-title>{{ "PARTY_TITLE" | translate }}</h2>
     <div mat-dialog-content>
-      <p class="hint">{{ "PARTY_PANEL_INTRO" | translate }}
-        @if (mobilePay()) { {{ "PARTY_PAY_TO" | translate }} <b>{{ mobilePay() }}</b>. } @else { {{ "PARTY_NO_NUMBER" | translate }} }
-      </p>
+      <p class="hint">{{ "PARTY_PANEL_INTRO" | translate }}</p>
+      <!-- Where the guests pay: the kitchen's number, changed right here by the treasurer. -->
+      <app-mobilepay class="pay" />
       <div class="list">
         @for (p of parties(); track p.id) {
           <app-party-card [party]="p" [mobilePay]="mobilePay()" />
@@ -41,6 +43,7 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
   styles: `
     .hint { color: var(--mat-sys-on-surface-variant); margin: 0 0 12px; }
     .hint b { color: var(--mat-sys-on-surface); white-space: nowrap; }
+    .pay { margin-bottom: 12px; }
     .none { padding: 16px 0; }
     .list { display: flex; flex-direction: column; gap: 12px; }
   `,
@@ -49,6 +52,12 @@ export class PartyPanelComponent {
   private readonly party = inject(PartyService);
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(Notify);
+  private readonly ref = inject(MatDialogRef<PartyPanelComponent>);
+
+  // Off to Regnskab (the MobilePay number) or anywhere else: the panel goes with it.
+  constructor() {
+    inject(Router).events.pipe(filter(e => e instanceof NavigationStart), takeUntilDestroyed()).subscribe(() => this.ref.close());
+  }
   // The number guests pay to: the kitchen's, set under Regnskab.
   protected readonly mobilePay = toSignal(inject(AccountingService).settings$.pipe(map(s => s?.mobilePay ?? '')), {initialValue: ''});
 
@@ -60,6 +69,7 @@ export class PartyPanelComponent {
 
   protected start() {
     this.dialog.open<PartyDialogComponent, PartyDialogData, PartyDialogResult>(PartyDialogComponent, {width: '560px', maxWidth: '94vw', data: {}})
-      .afterClosed().subscribe(result => result && this.party.create(result.fields, result.guests).catch(this.notify.error));
+      // Made: back to the buy page, where the guests now stand, ready to buy.
+      .afterClosed().subscribe(result => result && this.party.create(result.title, result.guests).then(() => this.ref.close(), this.notify.error));
   }
 }

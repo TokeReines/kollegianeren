@@ -54,8 +54,6 @@ export interface Party {
   createdAt: Timestamp;
 }
 
-export type PartyFields = Pick<Party, 'title' | 'from' | 'to'>;
-
 // A guest as a buyer on the buy page.
 export interface GuestBuyer {
   partyId: string;
@@ -171,10 +169,23 @@ export function guestName(party: Pick<Party, 'guests'> | null, name: string): st
   return clean && !taken ? clean : null;
 }
 
-// Why a party's times cannot be used, or null: the end after the start and after now, and not
-// longer than PARTY_MAX_HOURS.
-export function badTimes(from: Date, to: Date, now = Date.now()): boolean {
-  return to <= from || to.getTime() <= now || to.getTime() - from.getTime() > PARTY_MAX_HOURS * 3600e3;
+// A party starts when it is made and runs until someone stops it: no end to guess beforehand, and
+// no guests gone from the buy page at midnight while they are still drinking. In case nobody stops
+// it, it stops by itself at the first noon at least 12 hours on: after the night, never during it.
+export function autoEnd(from: number): number {
+  const end = new Date(from);
+  end.setHours(12, 0, 0, 0);
+  while (end.getTime() - from < 12 * 3600e3) {
+    end.setDate(end.getDate() + 1);
+  }
+  return end.getTime();
+}
+
+// Stopped too early: open again until the next auto end, within PARTY_MAX_HOURS of the start (the
+// rules' limit). Null once that is past: then it is a new party.
+export function reopenEnd(party: Pick<Party, 'from'>, now = Date.now()): number | null {
+  const end = Math.min(autoEnd(now), party.from.toMillis() + PARTY_MAX_HOURS * 3600e3);
+  return end > now + 60e3 ? end : null;
 }
 
 // A guest moved to the host's bill is a pair of lines in purchases under this product id: the

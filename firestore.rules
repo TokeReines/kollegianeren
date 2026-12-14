@@ -851,7 +851,12 @@ service cloud.firestore {
         allow update: if isMember(kid) && validParty(request.resource.data)
           && request.resource.data.createdAt == resource.data.createdAt
           && (!('settled' in request.resource.data.diff(resource.data).affectedKeys()) || canManage(kid));
-        allow delete: if isMember(kid) && (resource.data.tally.size() == 0 || canManage(kid));
+        // Purchases are never deleted with a party: they stay on the guests' line in Regnskab. Only the
+        // party goes, with the guests' names: one nobody bought at by anyone, a used one by a manager
+        // once it is over and everyone who bought is settled, so what is missing cannot vanish with it.
+        allow delete: if isMember(kid) && (resource.data.tally.size() == 0
+          || (canManage(kid) && resource.data.to <= request.time
+              && resource.data.settled.keys().hasAll(resource.data.tally.keys())));
       }
 
       // A resident's own entry, for the self-view link.

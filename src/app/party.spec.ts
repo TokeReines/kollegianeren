@@ -1,7 +1,7 @@
 import {Timestamp} from 'firebase/firestore';
 import {
-  GUESTS_ID, Party, badTimes, canClose, guestMessage, guestName, guestRow, hostGroups, isGuestMove, isGuestPurchase, isSettled, liveGuests, moveLines,
-  newGuestId, openOnParties, partySums, partyState,
+  GUESTS_ID, Party, autoEnd, canClose, guestMessage, guestName, guestRow, hostGroups, isGuestMove, isGuestPurchase, isSettled, liveGuests, moveLines,
+  newGuestId, openOnParties, partySums, partyState, reopenEnd,
 } from './interfaces/party';
 
 const NOW = Date.UTC(2026, 11, 31, 21);
@@ -88,13 +88,22 @@ describe('parties with guests', () => {
     expect(newGuestId(() => 0.999999)).toBe('99999999');
   });
 
-  it('refuses times that end before they start, are over, or last more than 72 hours', () => {
-    const at = (h: number) => new Date(NOW + h * 3600e3);
-    expect(badTimes(at(-1), at(9), NOW)).toBe(false);
-    expect(badTimes(at(2), at(1), NOW)).toBe(true);
-    expect(badTimes(at(-5), at(-1), NOW)).toBe(true);
-    expect(badTimes(at(0), at(73), NOW)).toBe(true);
-    expect(badTimes(at(0), at(72), NOW)).toBe(false);
+  it('runs until stopped, and only stops by itself at the first noon at least 12 hours on', () => {
+    const local = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
+    // A night's party, started in the evening or after midnight: the next noon.
+    expect(autoEnd(local(31, 19))).toBe(local(32, 12));
+    expect(autoEnd(local(32, 1, 30))).toBe(local(33, 12));
+    // Started in the morning: not two hours later, but the day after.
+    expect(autoEnd(local(31, 10))).toBe(local(32, 12));
+    expect(autoEnd(local(31, 0))).toBe(local(31, 12));
+  });
+
+  it('opens again until the next noon, within 72 hours of the start', () => {
+    const local = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
+    const started = (ms: number) => ({from: Timestamp.fromMillis(ms)});
+    expect(reopenEnd(started(local(31, 19)), local(31, 23))).toBe(local(32, 12));
+    expect(reopenEnd(started(local(29, 10)), local(31, 23))).toBe(local(29, 10) + 72 * 3600e3);
+    expect(reopenEnd(started(local(28, 19)), local(31, 23))).toBeNull();
   });
 
   it('writes the message to a guest, with the number only when the kitchen has one', () => {
