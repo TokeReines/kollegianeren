@@ -25,35 +25,72 @@
   width: 260px;
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
   margin-bottom: 16px;
+
+  h1 {
+    margin: 0;
+  }
 }
 
-.tile {
-  padding: 16px;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+
+  .total {
+    display: flex;
+    flex-direction: column;
+  }
 
   .value {
-    font: var(--mat-sys-headline-small);
+    font: var(--mat-sys-headline-medium);
     font-variant-numeric: tabular-nums;
   }
 
   .label {
-    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-medium);
   }
 
-  &:first-child {
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
-    border-color: transparent;
+  .progress {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
 
-    .label {
-      color: inherit;
+  .due {
+    color: var(--mat-sys-error);
+  }
+
+  .bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--mat-sys-surface);
+    overflow: hidden;
+
+    div {
+      height: 100%;
+      border-radius: 4px;
+      background: var(--mat-sys-primary);
     }
+  }
+
+  .later {
+    flex: 1;
+    min-width: 220px;
   }
 }
 
@@ -67,21 +104,6 @@
 
 .search {
   width: min(320px, 100%);
-}
-
-.mobilepay {
-  width: 150px;
-}
-
-.tile.note {
-  display: flex;
-  align-items: center;
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.tile .of {
-  font: var(--mat-sys-title-medium);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 // Ticked, maybe a mark, and the copy button, side by side.
@@ -176,4 +198,17 @@
     background: var(--mat-sys-surface-container);
     border-top: 1px solid var(--mat-sys-outline-variant);
   }
+}
+
+// The line of party guests is settled on the parties: a note above the table, and a link in its row.
+
+// The mark on a host's name when party guests bought on their bill.
+.fest {
+  --mat-icon-button-state-layer-size: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  margin: -6px 0 -6px 2px;
+  vertical-align: middle;
+  color: var(--mat-sys-tertiary);
 }

@@ -12,6 +12,10 @@ export interface Purchase {
   userName: string;
   userRoom: string | null;
   timestamp: Timestamp;
+  // A party guest's purchase (interfaces/party.ts), on the host: the party, its title then, and the guest.
+  party?: string;
+  partyTitle?: string;
+  guest?: string;
 }
 
 export type NewPurchase = Omit<Purchase, 'id' | 'timestamp'>;

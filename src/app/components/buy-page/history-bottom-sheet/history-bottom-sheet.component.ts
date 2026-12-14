@@ -7,9 +7,11 @@ import {MatSort, MatSortModule} from '@angular/material/sort';
 import {MatTableDataSource, MatTableModule} from '@angular/material/table';
 import {Purchase, canTakeBack} from '../../../interfaces/purchase';
 import {isBillLine} from '../../../interfaces/meal';
+import {isGuestPurchase} from '../../../interfaces/party';
 import {millis} from '../../../time';
 import {AuthService} from '../../../services/auth.service';
 import {Notify} from '../../../services/notify.service';
+import {PartyService} from '../../../services/party.service';
 import {ProductService} from '../../../services/product.service';
 import {PurchaseService} from '../../../services/purchase.service';
 import {TranslateService} from '../../../services/translate.service';
@@ -40,6 +42,7 @@ export class HistoryBottomSheetComponent {
 
   private readonly purchases = toSignal(this.purchaseService.newest(), {initialValue: []});
   private readonly productService = inject(ProductService);
+  private readonly parties = inject(PartyService).parties;
   // The same query as the buy page, so opening the sheet reads nothing more.
   private readonly products = toSignal(this.productService.listActive(), {initialValue: []});
   private readonly sort = viewChild.required(MatSort);
@@ -60,7 +63,7 @@ export class HistoryBottomSheetComponent {
       switch (column) {
         case 'timestamp': return millis(p.timestamp);
         case 'name': return sortValue(p.productName);
-        case 'user': return sortValue(p.userName);
+        case 'user': return sortValue(this.buyer(p));
         default: return Number(p[column as 'amount' | 'price']) || 0;
       }
     };
@@ -73,6 +76,12 @@ export class HistoryBottomSheetComponent {
   // A food club bill line is only taken back with the whole bill, from the dinner.
   protected readonly isBillLine = isBillLine;
 
+  // A guest's purchase is on the host: "Emil, gæst hos Anna" while the party is there, else the host.
+  protected buyer(p: Purchase): string {
+    const guest = isGuestPurchase(p) && p.guest ? this.parties().find(x => x.id === p.party)?.guests[p.guest] : undefined;
+    return guest ? `${guest.name}, ${this.i18n.t('PARTY_GUEST_OF')} ${p.userName}` : p.userName;
+  }
+
   protected canUndo(p: Purchase): boolean {
     if (isBillLine(p)) {
       return false;
@@ -83,7 +92,7 @@ export class HistoryBottomSheetComponent {
   protected async remove(p: Purchase) {
     const t = (k: string) => this.i18n.t(k);
     const ok = await this.confirm.ask({
-      title: t('HISTORY_UNDO_TITLE'), message: `${p.amount} × ${p.productName}, ${p.userName}`,
+      title: t('HISTORY_UNDO_TITLE'), message: `${p.amount} × ${p.productName}, ${this.buyer(p)}`,
       confirm: t('HISTORY_UNDO_CONFIRM'), cancel: t('HISTORY_KEEP'),
     });
     if (!ok) {
