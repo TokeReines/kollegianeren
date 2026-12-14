@@ -10,8 +10,17 @@
 // - once a day (--daily): standings (high-fives, badges) and the achievements that need history
 //   (food club milestones, a plant-based month, the first open kitchen).
 //
+// Standings keep the all-time counts and, in `seasons`, the same per semester ("2026-2"): the
+// shelf shows this semester, so a trophy still means something after a year. Without --state,
+// --daily counts every semester again from the kudos, battles and polls (also the backfill).
+//
 //   node league.js --project dev [--daily] [--dry] [--state <file>] [--max-reads 6000]
 //   node league.js --emulator [--daily] [--loop 60]     # local emulators, every 60 seconds
+//   node league.js --project prod --state <file> --backfill-seasons [--dry]
+//
+// --backfill-seasons writes `seasons` once from scratch and nothing else: kudos up to the state's
+// dailyThrough (the daily run counts the ones after it), and every settled battle and poll. Run it
+// on tokeserver through cron/tokeserver-league.sh, off the quarter hours.
 //
 // --state keeps how far it has got (cron on tokeserver): then a run reads only what ended or
 // happened since the last one, and an idle run is 2 reads. Without it, the last two weeks are
@@ -22,6 +31,7 @@
 const fs = require('fs');
 const { parseArgs } = require('./lib/firebase');
 const { Timestamp, FieldValue } = require('firebase-admin/firestore');
+const { semesterOf } = require('./lib/semester');
 
 const args = parseArgs();
 const DAY = 864e5;
@@ -214,7 +224,8 @@ async function settleBattles(ended, kitchenNames) {
     // No post: the board pins the result for three days, and the Battles tab keeps it.
     if (winners.length && (b.participants || []).length > 1) {
       for (const w of winners) {
-        await db.collection('standings').doc(w).set({ wins: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        await db.collection('standings').doc(w).set({ wins: FieldValue.increment(1),
+          seasons: { [semesterOf(ms(b.to))]: { wins: FieldValue.increment(1) } }, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         await db.collection('standings').doc(w).collection('achievements').doc('firstWin')
           .create({ battle: b.id, at: FieldValue.serverTimestamp() }).catch(() => undefined);
       }
@@ -243,7 +254,9 @@ async function settlePolls(closed, kitchenNames) {
     // No post: the poll card shows the winner, pinned on the board for three days.
     if (winners.length) {
       for (const w of winners) {
-        await db.collection('standings').doc(w).set({ titles: FieldValue.arrayUnion(doc.get('title')), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        await db.collection('standings').doc(w).set({ titles: FieldValue.arrayUnion(doc.get('title')),
+          seasons: { [semesterOf(ms(doc.get('closesAt')))]: { titles: FieldValue.arrayUnion(doc.get('title')) } },
+          updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       }
     }
   }
@@ -267,6 +280,50 @@ async function award(kid, code, kitchenNames) {
   if (created) console.log(`  ${kitchenNames.get(kid)}: ${ACH_NAMES[code] || code}`);
 }
 
+const increments = counts => Object.fromEntries(Object.entries(counts).map(([k, n]) => [k, FieldValue.increment(n)]));
+
+// A kitchen's new kudos as increments per semester: { "2026-2": { highfives: +2, badges: { cosy: +1 } } }.
+function seasonIncrements(got) {
+  const out = {};
+  for (const k of got) {
+    const key = semesterOf(ms(k.get('createdAt')));
+    const e = out[key] ??= { highfives: 0, badges: {} };
+    if (k.get('kind') === 'highfive') e.highfives++;
+    else if (k.get('badge')) e.badges[k.get('badge')] = (e.badges[k.get('badge')] || 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(out).map(([key, e]) => [key, {
+    ...(e.highfives ? { highfives: FieldValue.increment(e.highfives) } : {}),
+    ...(Object.keys(e.badges).length ? { badges: increments(e.badges) } : {}),
+  }]));
+}
+
+// Every kitchen's semesters from scratch: kudos (all of them, already read), the settled battles
+// with more than one kitchen, and the settled polls. Map kitchen id -> { "2026-2": counts }.
+async function recountSeasons(kudos) {
+  const out = new Map();
+  const season = (kid, at) => {
+    const all = out.get(kid) ?? out.set(kid, {}).get(kid);
+    return all[semesterOf(at)] ??= { wins: 0, highfives: 0, badges: {}, titles: [] };
+  };
+  for (const k of kudos) {
+    if (k.get('from') === SYSTEM || !k.get('to')) continue;
+    const e = season(k.get('to'), ms(k.get('createdAt')));
+    if (k.get('kind') === 'highfive') e.highfives++;
+    else if (k.get('badge')) e.badges[k.get('badge')] = (e.badges[k.get('badge')] || 0) + 1;
+  }
+  for (const b of await get(db.collection('battles').where('result.settledAt', '!=', null))) {
+    if ((b.get('participants') || []).length < 2) continue;
+    for (const w of b.get('result.winners') || []) season(w, ms(b.get('to'))).wins++;
+  }
+  for (const p of await get(db.collection('polls').where('result.settledAt', '!=', null))) {
+    for (const w of p.get('result.winners') || []) {
+      const e = season(w, ms(p.get('closesAt')));
+      if (!e.titles.includes(p.get('title'))) e.titles.push(p.get('title'));
+    }
+  }
+  return out;
+}
+
 // Once a day. With a state: only kudos and events since the last run, the food club totals as
 // counts, and the plant-based month once a month. Without: everything again.
 async function daily(now, kitchenNames, state) {
@@ -285,6 +342,9 @@ async function daily(now, kitchenNames, state) {
   const monthStart = prevStart.getTime();
   prevStart.setMonth(prevStart.getMonth() - 1);
 
+  // Every semester again, without a state: wins and poll titles from the settled battles and polls.
+  const recount = since ? null : await recountSeasons(kudos);
+
   for (const kid of kitchenNames.keys()) {
     const got = kudos.filter(k => k.get('to') === kid && k.get('from') !== SYSTEM);
     const badges = {};
@@ -294,14 +354,19 @@ async function daily(now, kitchenNames, state) {
     let totalHighfives = highfives;
     if (got.length && !args.dry) {
       if (since) {
-        await ref.set({ highfives: FieldValue.increment(highfives), badges: Object.fromEntries(Object.entries(badges)
-          .map(([b, n]) => [b, FieldValue.increment(n)])), kudosThrough: Timestamp.fromMillis(now), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        await ref.set({ highfives: FieldValue.increment(highfives), badges: increments(badges), seasons: seasonIncrements(got),
+          kudosThrough: Timestamp.fromMillis(now), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
         reads++;
         totalHighfives = (await ref.get()).get('highfives') || highfives;
       } else {
         await ref.set({ highfives, badges, kudosThrough: Timestamp.fromMillis(now), updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       }
     }
+    // The whole `seasons` field replaced, also for a kitchen with no kudos but a win.
+    if (recount?.has(kid) && !args.dry) {
+      await ref.set({ seasons: recount.get(kid), updatedAt: FieldValue.serverTimestamp() }, { mergeFields: ['seasons', 'updatedAt'] });
+    }
+    if (recount?.has(kid)) console.log(`${kitchenNames.get(kid)}: seasons`, JSON.stringify(recount.get(kid)));
     const earned = [];
     const meals = db.collection('kitchens').doc(kid).collection('meals');
     const dinners = await count(meals.where('date', '<', Timestamp.fromMillis(now)));
@@ -325,10 +390,22 @@ async function daily(now, kitchenNames, state) {
   return { dailyThrough: now, monthChecked: month };
 }
 
+async function backfillSeasons(state) {
+  if (!state?.dailyThrough) throw new Error('--backfill-seasons needs --state with dailyThrough, so no kudos are counted twice');
+  const kitchenNames = await names();
+  const kudos = await get(db.collection('kudos').where('createdAt', '<=', Timestamp.fromMillis(state.dailyThrough)));
+  for (const [kid, seasons] of await recountSeasons(kudos)) {
+    console.log(`${kitchenNames.get(kid) || kid}: seasons`, JSON.stringify(seasons));
+    if (!args.dry) await db.collection('standings').doc(kid).set({ seasons, updatedAt: FieldValue.serverTimestamp() }, { mergeFields: ['seasons', 'updatedAt'] });
+  }
+  console.log(`${new Date().toISOString()} league: seasons backfilled through ${new Date(state.dailyThrough).toISOString()}, ${reads} reads`);
+}
+
 async function run() {
   reads = 0;
   const now = Date.now();
   const state = loadState();
+  if (args['backfill-seasons']) return backfillSeasons(state);
   const kitchenNames = new Map();
   const lazyNames = async () => kitchenNames.size ? kitchenNames : names().then(m => { m.forEach((v, k) => kitchenNames.set(k, v)); return kitchenNames; });
   // What ended since the last run (with a state), or in the last two weeks; names only when there

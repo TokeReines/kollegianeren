@@ -1,7 +1,7 @@
 import {Timestamp} from 'firebase/firestore';
 import {
   Battle, KEvent, Kudos, Post, Standing, Tally, addTick, badgeList, kudosSummary, battleState, burst, during, earnedAchievements, highfiveId, isInvited, kollegietNotices, newsNotices,
-  canRenew, noteEndsAt, noteUp, notesUp, pollId, renewedUntil, rsvpCounts, saleUnits, score, scoreboard, sortNotices, threads,
+  canRenew, pastSeasons, seasonSummary, semesterOf, noteEndsAt, noteUp, notesUp, pollId, renewedUntil, rsvpCounts, saleUnits, score, scoreboard, sortNotices, threads,
 } from './interfaces/kollegiet';
 import {Proposal, proposalNotices, sortProposals} from './interfaces/proposal';
 
@@ -144,6 +144,30 @@ describe('kudos summary', () => {
   it('falls back to updatedAt without kudosThrough', () => {
     const s = kudosSummary([{...standing, kudosThrough: undefined}], [k('new', 'A', NOW - H)]);
     expect(s.get('A')?.highfives).toBe(3);
+  });
+});
+
+describe('semesters', () => {
+  const k = (id: string, to: string, at: number, badge: Kudos['badge'] = null): Kudos =>
+    ({id, from: 'Z', to, kind: badge ? 'badge' : 'highfive', badge, reason: '', createdAt: T(at)});
+
+  it('names the semester, January in the autumn before it, and sorts by time', () => {
+    expect(semesterOf(Date.UTC(2026, 0, 31))).toBe('2025-2');
+    expect(semesterOf(Date.UTC(2026, 1, 1))).toBe('2026-1');
+    expect(semesterOf(Date.UTC(2026, 6, 31))).toBe('2026-1');
+    expect(semesterOf(Date.UTC(2026, 7, 1))).toBe('2026-2');
+    expect(['2026-2', '2025-2', '2026-1'].sort()).toEqual(['2025-2', '2026-1', '2026-2']);
+  });
+
+  it('counts only this semester, plus its newest kudos', () => {
+    const standing: Standing = {id: 'A', wins: 9, highfives: 40, badges: {bestParty: 12}, updatedAt: T(NOW), kudosThrough: T(NOW - 2 * H),
+      seasons: {'2026-1': {wins: 7, highfives: 30}, '2026-2': {wins: 1, highfives: 2, badges: {cosy: 1}, titles: ['Bedste køkken']}}};
+    const s = seasonSummary([standing], [k('new', 'A', NOW - H, 'cosy'), k('spring', 'A', Date.UTC(2026, 3, 1))], '2026-2');
+    expect(s.get('A')).toEqual({wins: 1, highfives: 2, badges: {cosy: 2}});
+    // A kitchen with nothing this semester starts at nothing.
+    expect(seasonSummary([{...standing, seasons: undefined}], [], '2026-2').get('A')).toEqual({wins: 0, highfives: 0, badges: {}});
+    expect(pastSeasons(standing, '2026-2')).toEqual([{season: '2026-1', counts: {wins: 7, highfives: 30}}]);
+    expect(pastSeasons({...standing, seasons: {'2025-2': {}}}, '2026-2')).toEqual([]);
   });
 });
 

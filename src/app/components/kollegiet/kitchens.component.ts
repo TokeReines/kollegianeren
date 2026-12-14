@@ -7,7 +7,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatCardModule} from '@angular/material/card';
 import {MatIconModule} from '@angular/material/icon';
-import {Achievement, Badge, KitchenColour, NOTES_PER_KITCHEN, notesUp, TOO_MANY_BATTLES, badgeList, highfiveId, kudosSummary} from '../../interfaces/kollegiet';
+import {Achievement, Badge, KitchenColour, NOTES_PER_KITCHEN, notesUp, TOO_MANY_BATTLES, SeasonCounts, badgeList, highfiveId, pastSeasons, seasonSummary, semesterOf} from '../../interfaces/kollegiet';
 import {dayKey} from '../../interfaces/meal';
 import {AccessService} from '../../services/access.service';
 import {AuthService} from '../../services/auth.service';
@@ -68,10 +68,14 @@ export class KitchensComponent {
     return id ? this.kollegiet.card(id) : null;
   });
 
-  // Badges and high-fives each kitchen got (the job's counts, plus the newest kudos).
-  protected readonly summary = computed(() => kudosSummary(this.standings(), this.kudos()));
+  // The shelf is this semester's: all-time counts fill up, until a new trophy means nothing.
+  // Earlier semesters stay on the profile, smaller, and the archive keeps every kudos.
+  protected readonly season = semesterOf(Date.now());
+  // Wins, badges and high-fives each kitchen got this semester (the job's counts, plus the newest kudos).
+  protected readonly summary = computed(() => seasonSummary(this.standings(), this.kudos(), this.season));
 
-  protected readonly titles = computed(() => this.standings().find(s => s.id === this.selectedId())?.titles ?? []);
+  protected readonly titles = computed(() => this.titlesOf(this.selectedId() ?? ''));
+  protected readonly past = computed(() => pastSeasons(this.standings().find(s => s.id === this.selectedId()), this.season));
   protected readonly selectedKudos = computed(() => this.kudos().filter(k => k.to === this.selectedId() && k.kind === 'badge'));
   // Every kitchen's achievements, for the cards and the profile alike.
   private readonly achievementsBy = toSignal(this.kollegiet.achievements$, {initialValue: new Map<string, Achievement[]>()});
@@ -82,7 +86,17 @@ export class KitchensComponent {
   }
 
   protected titlesOf(id: string): string[] {
-    return this.standings().find(s => s.id === id)?.titles ?? [];
+    return this.standings().find(s => s.id === id)?.seasons?.[this.season]?.titles ?? [];
+  }
+
+  // "Efterår 2026" for "2026-2".
+  protected seasonLabel(key: string): string {
+    const [year, half] = key.split('-');
+    return `${this.i18n.t('KOL_SEASON_' + half)} ${year}`;
+  }
+
+  protected pastBadges(c: SeasonCounts): [Badge, number][] {
+    return badgeList({wins: 0, highfives: 0, badges: c.badges ?? {}});
   }
   protected readonly highfivedToday = computed(() => {
     const id = this.selectedId();

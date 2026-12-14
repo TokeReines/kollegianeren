@@ -1094,5 +1094,9 @@
   "PRODUCTS_COUNT_OFFLINE": "Waiting for a connection. The stock you count against must be the current one.",
   "USAGE_DO_LOCK": "Screen locked to buying",
   "USAGE_DO_UNLOCK": "Screen unlocked",
-  "BUY_NOW": "Right now"
+  "BUY_NOW": "Right now",
+  "KOL_SEASON_1": "Spring",
+  "KOL_SEASON_2": "Autumn",
+  "KOL_SEASON_PAST": "Earlier semesters",
+  "KOL_GUIDE_SEASON": "The shelf shows what you got this semester. When a semester starts (1 February and 1 August) everyone starts again, and the old one is listed under the shelf. In the top bar you wear what you got in the last 30 days."
 }

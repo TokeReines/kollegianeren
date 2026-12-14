@@ -77,7 +77,7 @@ Every new collection is read with `kitchenLogin()`.
 | `kudos/{id}` | `from`, `to`, `kind` (`highfive` or `badge`), `badge` (from a fixed list), `reason` (≤ 140), `createdAt`, `hidden` | any member of `from`, `to != from` | A high-five's id is `{from}_{to}_{day}`, so one per kitchen pair per day. |
 | `polls/{id}` | `kitchenId` (who started it), `title` (≤ 80), `opensAt`, `closesAt`, `cancelled`, `result` (written by the job), `hidden` | any member of `kitchenId` | Kitchens start their own polls ("Bedst til genbrug, oktober"), two open at a time: a new poll takes a place in `pollSlots/{kid}` (`s1`, `s2`) in the same batch, and the rules let it only into a place whose poll has closed. It runs 1 to 31 days; its kitchen can close it now (counted) or cancel it (no result). Older polls have the id `{kid}_{month}`. |
 | `votes/{poll}_{kid}` | `poll`, `from`, `choice`, `createdAt` | any member of `from`, not for itself, before `closesAt` | The document id gives one vote per kitchen, changeable until it closes. Secret: a kitchen may read only its own vote, nobody else's, the maker included. Only the job (admin SDK) reads them all, and writes the result. |
-| `standings/{kid}` | `achievements`, `badges` (counts), `highfives`, `wins`, `kudosThrough`, `updatedAt` | ops job only | The kitchen's trophy shelf on its profile and its pins in the top bar. Kudos up to `kudosThrough` are in the counts; the app adds newer ones from the kudos it already has. |
+| `standings/{kid}` | `achievements`, `badges` (counts), `highfives`, `wins`, `titles`, `seasons` (the same per semester: `{"2026-2": {wins, highfives, badges, titles}}`), `kudosThrough`, `updatedAt` | ops job only | The kitchen's trophy shelf on its profile: this semester's counts, earlier semesters under it. Kudos up to `kudosThrough` are in the counts; the app adds newer ones from the kudos it already has. |
 | `standings/{kid}/achievements/{code}` | `battle`, `at` | members of `kid`, only if the rules' check of the tally passes; or the job | Live achievements (see Battles). |
 | `seen/{kid}` | `kollegietAt`, `aktueltAt`, `lastPostAt` | a kitchen login of `kid` | When the kitchen last opened Kollegiet and Aktuelt, for the badge and the strip; its last post, for the rate limit. |
 | `reports/{id}` | `kitchenId` (`kollegiet`), `target` (path), `text`, `createdAt` | ops/league.js only | Technical notes (a tally that was off, an achievement taken back), in the maker's inbox. |
@@ -182,10 +182,20 @@ show the strip all evening, so it may also be dismissed. Dismissing it updates t
   Adgang is only logins and invitations; "Jeres køkken" in the account menu leads here. A trophy shelf of big tiles (wins and poll titles in
   gold, high-fives, badges, achievements), the buttons for high-five, badge and challenge, and
   why it got its badges.
-- **Worn badges.** The top bar shows the badges and high-fives the kitchen has been given, as
-  pins after its name, so everyone at the tablet sees them. One given in the last day wiggles.
-  Tapping them opens the kitchen's profile. It costs one listener on `standings/{kid}`, plus the
-  kudos listener the shell already has for the bell.
+- **Semesters.** The shelf, the pins on the cards and their order count this semester only:
+  forår is February to July (`2027-1`), efterår August to January (`2026-2`). All-time counts
+  would fill up until a new trophy meant nothing, and the residents who won them move out.
+  Earlier semesters are a line each under the shelf, and the archive keeps every kudos.
+  Achievements (10 dinners, the first open kitchen) are once and stay. `ops/league.js` keeps
+  `seasons` beside the all-time counts; `--daily` without `--state` counts every semester again
+  from the kudos and the settled battles and polls (by hand, on dev). On prod, where cron keeps a
+  state, `--backfill-seasons` writes them once without counting a kudos twice:
+  `~/kollegianeren/ops/cron/tokeserver-league.sh --backfill-seasons` on tokeserver.
+- **Worn badges.** The top bar shows the badges and high-fives the kitchen has been given in the
+  last 30 days, as pins after its name, so everyone at the tablet sees them: what other kitchens
+  thought of it lately. One given in the last day wiggles. Tapping them opens the kitchen's
+  profile. It costs nothing more than the kudos listener the shell already has for the bell (30
+  days of the kitchen's own kudos; the bell shows the last 14).
 - **Votes:** any kitchen starts a poll from the board ("Start en afstemning"). While it is
   open, a card at the top of the board: pick a kitchen, change your vote until it closes. Only
   your own vote is shown, never a running count. The winner is pinned on the board for a week

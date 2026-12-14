@@ -233,6 +233,41 @@
   color: var(--mat-sys-primary);
 }
 
+// This semester, over the shelf.
+.season {
+  margin: 0 0 -4px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-small);
+}
+
+// Earlier semesters under the shelf: the semester, then its pins.
+.past {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .pins {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .semester {
+    min-width: 110px;
+    font: var(--mat-sys-label-large);
+  }
+}
+
 // "Sådan får I dem": under the profile's shelf, and above the cards.
 .guide-link {
   align-self: flex-start;
