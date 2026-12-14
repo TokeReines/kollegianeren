@@ -70,6 +70,7 @@ export class LockDialogComponent {
   private readonly router = inject(Router);
   private readonly usage = inject(UsageService);
   private readonly ref = inject(MatDialogRef<LockDialogComponent>);
+  private readonly dialog = inject(MatDialog);
   protected readonly code = signal('');
   protected readonly again = signal('');
 
@@ -89,6 +90,8 @@ export class LockDialogComponent {
     await this.auth.lock(this.code());
     this.usage.act('lock');
     this.ref.close(true);
+    // Locked from inside something, like the parties panel: that closes too, or it stays open on the locked screen.
+    this.dialog.closeAll();
     if (this.router.url !== '/') {
       void this.router.navigateByUrl('/');
     }
