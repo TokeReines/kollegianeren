@@ -36,6 +36,14 @@
         <div class="value">{{ t.meals30 }} <span class="of">· {{ t.eaters30 }} {{ "FOOD_STATS_EATERS" | translate | lowercase }}</span></div>
         <div class="label">{{ "ADMIN_MEALS_30" | translate }} ({{ t.foodClubKitchens }} {{ "ADMIN_KITCHENS" | translate }})</div>
       </div>
+      <div class="tile">
+        <div class="value">{{ t.stockKitchens }} <span class="of">/ {{ t.kitchens }}</span></div>
+        <div class="label">{{ "ADMIN_STOCK_KITCHENS" | translate }} ({{ t.stockLowKitchens }} {{ "ADMIN_STOCK_LOW_KITCHENS" | translate }})</div>
+      </div>
+      <div class="tile">
+        <div class="value">{{ t.partiesLive }} <span class="of">·</span> {{ t.lockedScreens }}</div>
+        <div class="label">{{ "ADMIN_NOW" | translate }}</div>
+      </div>
     </div>
 
     @if (s.usage.length) {
@@ -143,6 +151,8 @@
             <th class="num">{{ "ADMIN_30_DAYS" | translate }}</th>
             <th class="num">{{ "MENU_RESIDENTS" | translate }}</th>
             <th class="num">{{ "MENU_PRODUCTS" | translate }}</th>
+            <th class="num">{{ "ADMIN_STOCK" | translate }}</th>
+            <th class="num">{{ "ADMIN_PARTIES_30" | translate }}</th>
             <th class="num">{{ "MENU_FOOD_CLUB" | translate }}</th>
             <th class="num">{{ "ADMIN_LOGINS" | translate }}</th>
             <th></th>
@@ -152,7 +162,12 @@
           @for (k of s.kitchens; track k.id) {
             @let change = trend(k);
             <tr class="row" [class.open]="open() === k.id" [class.quiet]="!k.purchases.last30" (click)="toggle(k)">
-              <td class="name">{{ k.name }}</td>
+              @let locks = locked().get(k.id) ?? [];
+              <td class="name">{{ k.name }}
+                @if (locks.length) {
+                  <span class="locked" [matTooltip]="'ADMIN_LOCKED_TIP' | translate"><mat-icon inline>lock</mat-icon>{{ locks.length }}</span>
+                }
+              </td>
               <td>
                 @if (k.app) {
                   <span class="chip" [class.new]="k.app === 'new'">{{ (k.app === 'new' ? "ADMIN_APP_NEW" : "ADMIN_APP_OLD") | translate }}</span>
@@ -169,13 +184,26 @@
               <td class="num">{{ k.purchases.last30 }}</td>
               <td class="num">{{ k.residents.active }}</td>
               <td class="num">{{ activeProducts(k) }}</td>
+              @let st = stockOf(k);
+              <td class="num">
+                @if (st) {
+                  {{ st.tracked }}
+                  @if (st.low + st.soldOut) {
+                    <span class="warn" [matTooltip]="stockTip(st)"><mat-icon inline>warning</mat-icon>{{ st.low + st.soldOut }}</span>
+                  }
+                }
+              </td>
+              <td class="num">
+                @if (k.parties?.live) { <span class="live-dot" [matTooltip]="'ADMIN_PARTY_LIVE' | translate"></span> }
+                {{ k.parties?.last30 || '' }}
+              </td>
               <td class="num">{{ k.meals.eaten30 + k.meals.upcoming || '' }}</td>
               <td class="num">{{ k.logins.length }}</td>
               <td class="chev"><mat-icon>{{ open() === k.id ? 'expand_less' : 'expand_more' }}</mat-icon></td>
             </tr>
             @if (open() === k.id) {
               <tr class="details">
-                <td colspan="11">
+                <td colspan="13">
                   <div class="cards">
                     <section>
                       <h3>{{ "ADMIN_LOGINS" | translate }}</h3>
@@ -185,6 +213,9 @@
                           @if (l.build) {
                             <span class="build"><span class="chip" [class.new]="l.latest">{{ (l.latest ? "ADMIN_BUILD_LATEST" : l.latest === false ? "ADMIN_BUILD_OLDER" : "ADMIN_BUILD") | translate }}</span>
                             <span class="muted">{{ "ADMIN_BUILD_OPENED" | translate }} {{ l.loadedAt?.toDate() | date:'d. MMM HH:mm' }}</span></span>
+                          }
+                          @for (at of l.locked ?? []; track $index) {
+                            <span class="build"><span class="chip lock"><mat-icon inline>lock</mat-icon> {{ "ADMIN_LOCKED" | translate }} {{ at.toDate() | date:'d. MMM HH:mm' }}</span></span>
                           }</p>
                       }
                       <p class="muted">{{ "ADMIN_INVITES" | translate }}: {{ k.invites.open }} {{ "ADMIN_OPEN" | translate }}, {{ k.invites.used }} {{ "ADMIN_USED" | translate }}. {{ "ADMIN_LINKS" | translate }}: {{ k.residentLinks }}.</p>
@@ -213,6 +244,37 @@
                       }
                       <p class="muted">{{ "ADMIN_SINCE" | translate }} {{ k.createdAt?.toDate() | date:'d. MMM y' }}</p>
                     </section>
+                    <section>
+                      <h3>{{ "ADMIN_STOCK" | translate }}</h3>
+                      @if (st) {
+                        <p>{{ st.tracked }} {{ "ADMIN_STOCK_TRACKED" | translate }}: {{ st.low }} {{ "ADMIN_STOCK_LOW" | translate }}, {{ st.soldOut }} {{ "PRODUCTS_SOLD_OUT" | translate }}</p>
+                        <p>{{ "ADMIN_SHRINK_MONTH" | translate }}: {{ st.shrink.units }} {{ "PIECES" | translate }}, {{ st.shrink.kr | number:'1.0-0' }} kr.
+                          <span class="muted">({{ "ADMIN_SHRINK_PREV" | translate }} {{ st.shrinkPrev.units }} {{ "PIECES" | translate }}, {{ st.shrinkPrev.kr | number:'1.0-0' }} kr.)</span></p>
+                        @if (st.trackedOff) {
+                          <p class="muted">{{ st.trackedOff }} {{ "ADMIN_STOCK_OFF" | translate }}</p>
+                        }
+                      } @else {
+                        <p class="muted">{{ "ADMIN_STOCK_NONE" | translate }}</p>
+                      }
+                      <p class="muted">{{ "ADMIN_STOCK_COUNTS" | translate }}: {{ stockCounts(k) }}</p>
+                    </section>
+                    <section>
+                      <h3>{{ "ADMIN_PARTIES" | translate }}</h3>
+                      @if (k.parties; as pa) {
+                        @if (pa.last30 || pa.live) {
+                          <p>{{ pa.last30 }} {{ "ADMIN_PARTIES_LAST30" | translate }}@if (pa.live) { · <b>{{ pa.live }} {{ "ADMIN_PARTY_LIVE" | translate }}</b> }</p>
+                          <p>{{ pa.guests30 }} {{ "ADMIN_PARTY_GUESTS" | translate }}, {{ "ADMIN_PARTY_BOUGHT" | translate }} {{ pa.kr30 | number:'1.0-0' }} kr. ({{ pa.units30 }} {{ "PIECES" | translate }})</p>
+                        } @else {
+                          <p class="muted">{{ "ADMIN_PARTIES_NONE" | translate }}</p>
+                        }
+                        @if (pa.owedGuests) {
+                          <p>{{ "ADMIN_PARTY_OWED" | translate }}: {{ pa.owedGuests }} {{ "ADMIN_PARTY_GUESTS" | translate }}, {{ pa.owedKr | number:'1.0-0' }} kr.</p>
+                        }
+                        <p class="muted">{{ pa.total }} {{ "ADMIN_PARTY_KEPT" | translate }}</p>
+                      } @else {
+                        <p class="muted">{{ "ADMIN_PARTIES_NONE" | translate }}</p>
+                      }
+                    </section>
                   </div>
 
                   @if (kitchenHours(k).length) {
@@ -232,14 +294,15 @@
                   <table class="products">
                     <tr>
                       <th>{{ "NAME" | translate }}</th><th class="num">{{ "ADMIN_PRICE" | translate }}</th><th class="num">{{ "ADMIN_COST" | translate }}</th>
-                      <th class="num">{{ "ADMIN_STOCK" | translate }}</th><th class="num">{{ "ADMIN_SOLD" | translate }}</th>
+                      <th class="num">{{ "ADMIN_STOCK" | translate }}</th><th class="num">{{ "ADMIN_SHRINK_MONTH" | translate }}</th><th class="num">{{ "ADMIN_SOLD" | translate }}</th>
                     </tr>
                     @for (p of k.products; track $index) {
                       <tr [class.muted]="!p.active">
                         <td>{{ p.name }}@if (!p.active) { <span class="off">({{ "ADMIN_NOT_IN_FRIDGE" | translate }})</span> }</td>
                         <td class="num">{{ p.price ?? '' | number:'1.0-2' }}</td>
                         <td class="num">{{ p.retailPrice ?? '' | number:'1.0-2' }}</td>
-                        <td class="num">{{ p.stock ?? '' }}</td>
+                        <td class="num" [class.low]="low(p)">{{ p.stock ?? '' }}</td>
+                        <td class="num">{{ shrinkNow(p) ?? '' }}</td>
                         <td class="num">{{ p.sold ?? '' }}</td>
                       </tr>
                     }

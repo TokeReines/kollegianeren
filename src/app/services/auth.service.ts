@@ -5,10 +5,10 @@ import {
   EmailAuthProvider, User, createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, reauthenticateWithCredential,
   sendPasswordResetEmail, signInWithEmailAndPassword, signOut, verifyBeforeUpdateEmail,
 } from 'firebase/auth';
-import {doc} from 'firebase/firestore';
+import {Timestamp, deleteField, doc, setDoc} from 'firebase/firestore';
 import {getDoc, onSnapshot} from '../read-meter';
 import {auth, db, watchDoc} from '../firebase';
-import {ScreenLock, hashLockCode, lockWait, lockedFor, newSalt, parseLock} from '../interfaces/lock';
+import {ScreenLock, hashLockCode, lockWait, lockedFor, newLockId, newSalt, parseLock} from '../interfaces/lock';
 
 export type Role = 'owner' | 'treasurer' | 'tablet';
 
@@ -145,8 +145,37 @@ export class AuthService {
     const uid = auth.currentUser?.uid;
     if (uid) {
       const salt = newSalt();
-      this.setLock({uid, salt, hash: await hashLockCode(code, salt)});
+      const lock = {uid, salt, hash: await hashLockCode(code, salt), id: newLockId(), at: Date.now()};
+      this.setLock(lock);
+      void this.reportLock(lock, true);
     }
+  }
+
+  // The lock on this device, for the build report when the app starts (AppUpdateService): a lock
+  // made before locks were reported is given an id now.
+  lockReport(uid: string): {id: string, at: number} | null {
+    const lock = this.screenLock();
+    if (!lock || !lockedFor(lock, uid)) {
+      return null;
+    }
+    const report = {id: lock.id ?? newLockId(), at: lock.at ?? Date.now()};
+    if (!lock.id || !lock.at) {
+      this.setLock({...lock, ...report});
+    }
+    return report;
+  }
+
+  // Tells the maker's Admin page that this screen is locked to buying, or no longer is: the lock's id
+  // and when it was locked, in the login's appVersions document. Best effort: the lock itself is on
+  // the device and works without it.
+  private reportLock(lock: ScreenLock, locked: boolean): Promise<void> {
+    const kitchenId = this.membership()?.kitchenId;
+    if (!kitchenId || !lock.id || auth.currentUser?.uid !== lock.uid) {
+      return Promise.resolve();
+    }
+    return setDoc(doc(db, 'kitchens', kitchenId, 'appVersions', lock.uid),
+      {locks: {[lock.id]: locked ? Timestamp.fromMillis(lock.at ?? Date.now()) : deleteField()}}, {merge: true})
+      .catch(() => undefined);
   }
 
   // Milliseconds to wait before the next try, after too many wrong codes.
@@ -166,6 +195,7 @@ export class AuthService {
     }
     if (await hashLockCode(code, lock.salt) === lock.hash) {
       this.setLock(null);
+      void this.reportLock(lock, false);
       return true;
     }
     this.setLock({...lock, fails: (lock.fails ?? 0) + 1, failAt: Date.now()});
@@ -177,14 +207,20 @@ export class AuthService {
     this.screenLock.set(lock);
   }
 
-  logout() {
+  async logout() {
+    // "Glemt koden?" logs out of a locked screen: say it is open before the login is gone, but do
+    // not wait long for it (offline, say).
+    const lock = this.screenLock();
     this.setLock(null);
+    if (lock) {
+      await Promise.race([this.reportLock(lock, false), new Promise(done => setTimeout(done, 3000))]);
+    }
     try {
       localStorage.removeItem(CACHE_KEY);
     } catch {
       // Storage unavailable: nothing cached to clear.
     }
-    return signOut(auth);
+    await signOut(auth);
   }
 }
 

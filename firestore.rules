@@ -665,14 +665,20 @@ service cloud.firestore {
         allow delete: if signedIn() && (request.auth.uid == uid || isOwner(kid));
       }
 
-      // Which build each login runs, for the maker's Admin page (read there with the admin SDK).
+      // Which build each login runs, and the screens locked to buying with it (locks: when each was
+      // locked, by the lock's id), for the maker's Admin page (read there with the admin SDK). A lock
+      // is merged in or out on its own, so the build and its time may also stay as they were.
       match /appVersions/{uid} {
         allow read: if false;
         allow write: if isMember(kid) && request.auth.uid == uid
           && exists(/databases/$(database)/documents/kitchens/$(kid))
-          && request.resource.data.keys().hasOnly(['build', 'loadedAt'])
-          && request.resource.data.build is string && request.resource.data.build.size() <= 40
-          && request.resource.data.loadedAt == request.time;
+          && request.resource.data.keys().hasOnly(['build', 'loadedAt', 'locks'])
+          && (!('build' in request.resource.data)
+            || (request.resource.data.build is string && request.resource.data.build.size() <= 40))
+          && (!('loadedAt' in request.resource.data) || request.resource.data.loadedAt == request.time
+            || (resource != null && request.resource.data.loadedAt == resource.data.get('loadedAt', null)))
+          && (!('locks' in request.resource.data)
+            || (request.resource.data.locks is map && request.resource.data.locks.size() <= 20));
       }
 
       // How the kitchen uses the app, counted by the app (services/usage.service.ts): one document a

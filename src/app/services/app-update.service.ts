@@ -1,6 +1,6 @@
 import {Injectable, inject, signal} from '@angular/core';
 import {SwUpdate} from '@angular/service-worker';
-import {doc, serverTimestamp, setDoc} from 'firebase/firestore';
+import {Timestamp, doc, serverTimestamp, setDoc} from 'firebase/firestore';
 import {filter} from 'rxjs';
 import {db} from '../firebase';
 
@@ -52,15 +52,18 @@ export class AppUpdateService {
     this.sw.unrecoverable.subscribe(() => document.location.reload());
   }
 
-  // Tells the maker's Admin page which build this login runs: one small write per app start.
-  reportVersion(kitchenId: string, uid: string) {
+  // Tells the maker's Admin page which build this login runs: one small write per app start. A
+  // screen locked to buying says so again in the same write, in case its own report was lost.
+  reportVersion(kitchenId: string, uid: string, lock: {id: string, at: number} | null) {
     const build = runningBuild();
     const key = `${kitchenId}/${uid}/${build}`;
     if (!build || key === this.reported) {
       return;
     }
     this.reported = key;
-    setDoc(doc(db, 'kitchens', kitchenId, 'appVersions', uid), {build, loadedAt: serverTimestamp()}).catch(() => undefined);
+    setDoc(doc(db, 'kitchens', kitchenId, 'appVersions', uid),
+      {build, loadedAt: serverTimestamp(), ...(lock && {locks: {[lock.id]: Timestamp.fromMillis(lock.at)}})}, {merge: true})
+      .catch(() => undefined);
   }
 
   private check() {

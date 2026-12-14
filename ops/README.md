@@ -129,7 +129,7 @@ node api-key.js --project dev|prod shows which websites may use the browser API 
 
 ## Admin overview
 
-`node admin-stats.js --project dev|prod [--dry]` counts how each kitchen uses the app (purchases today, 7 and 30 days, residents as counts, the product list, food club, messages, logins and when they were last used, old or new app) and writes it to `adminStats/latest`, which only admins can read: the Admin page in the app. No resident names and nothing per resident, as the privacy page promises. Counts are aggregation queries, so a run on prod is about 700 reads.
+`node admin-stats.js --project dev|prod [--dry]` counts how each kitchen uses the app (purchases today, 7 and 30 days, residents as counts, the product list with stock, warning level and svind per month, the parties as sums (on now, the last 30 days, and what guests owe their hosts), food club, messages, logins and when they were last used, the screens locked to buying, old or new app) and writes it to `adminStats/latest`, which only admins can read: the Admin page in the app. No resident names and nothing per resident, as the privacy page promises. Counts are aggregation queries, so a run on prod is about 700 reads.
 
 `cron/tokeserver-admin-stats.sh` runs it once a day on tokeserver at 08:10 UTC, just after the quota resets (tokeserver runs on UTC). It uses the `toke-server` service account, key at `~/.config/kollegianeren/stats-sa.json` (roles `datastore.user`, `firebaseauth.viewer`, `monitoring.viewer`), because it writes that one document; the backup account stays read-only. It skips while the key is missing. Log: `~/kollegianeren-backups/admin-stats.log`.
 

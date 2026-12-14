@@ -101,7 +101,10 @@ and "Låst til køb" shows in the top bar until the code is typed; after 3 wrong
 all: the party chip only shows the party (a tap opens nothing), the parties and battles
 buttons are gone, the battle chips do nothing and a live call from another kitchen cannot be
 answered. Adding a guest, stopping a party and the rest take the lock off first. A reload does not
-open it. A forgotten
+open it. The maker's Admin page shows which screens are locked and since when: locking writes the
+lock's id and time into the login's `appVersions` document (`locks`), opening it or logging out
+takes it out again, and the build report when the app starts says it once more (`AuthService.reportLock`).
+Never the code or its hash. A forgotten
 code: "Glemt koden?" logs out, and logging in again takes the login's real email and password. The
 lock guards the app's screens only, not the rules: a shared screen is best given a tablet login of
 its own (Adgang).
