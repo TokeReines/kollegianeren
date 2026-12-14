@@ -11,7 +11,7 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatMenuModule} from '@angular/material/menu';
 import {MatToolbarModule} from '@angular/material/toolbar';
 import {MatTooltipModule} from '@angular/material/tooltip';
-import {Badge, badgeList, kudosSummary} from '../../interfaces/kollegiet';
+import {Badge, WORN_DAYS, badgeList, kudosSummary} from '../../interfaces/kollegiet';
 import {AuthService} from '../../services/auth.service';
 import {KollegietService} from '../../services/kollegiet.service';
 import {millis} from '../../time';
@@ -29,7 +29,7 @@ import {ToolbarActions} from '../../services/toolbar-actions.service';
 // that holds the kitchen, the login, theme, language and log out. A bell next to it while
 // something is waiting (a message or news from Toke, an invitation, challenge or high-five on
 // Kollegiet), opening a list of them. Next to the title, the badges and high-fives the kitchen has
-// been given on Kollegiet, worn like pins. Before the bell, the page's own actions (ToolbarActions).
+// been given on Kollegiet in the last 30 days, worn like pins. Before the bell, the page's own actions (ToolbarActions).
 @Component({
   selector: 'app-toolbar',
   imports: [NgTemplateOutlet, MatBadgeModule, MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule, MatToolbarModule, MatTooltipModule, RouterLink, TranslatePipe],
@@ -57,7 +57,6 @@ export class ToolbarComponent {
   // What the kitchen has been given: its own standing (one document) and the newest kudos, which
   // the shell already listens to for the bell. New in the last day: it wiggles.
   private readonly kollegiet = inject(KollegietService);
-  private readonly myStanding = toSignal(this.kollegiet.myStanding$, {initialValue: null});
   private readonly kudos = toSignal(this.kollegiet.myKudos$, {initialValue: []});
   protected readonly myKitchen = computed(() => {
     const kid = this.auth.membership()?.kitchenId;
@@ -68,9 +67,11 @@ export class ToolbarComponent {
     if (!kitchenId || !this.kollegiet.byId().has(kitchenId)) {
       return null;
     }
-    const mine = this.kudos().filter(k => k.to === kitchenId);
-    const standing = this.myStanding();
-    const summary = kudosSummary(standing ? [{...standing, id: kitchenId}] : [], mine).get(kitchenId);
+    // Only the last WORN_DAYS: a badge says what other kitchens thought of it lately. The shelf in
+    // Kollegiet keeps the rest.
+    const since = Date.now() - WORN_DAYS * 864e5;
+    const mine = this.kudos().filter(k => k.to === kitchenId && millis(k.createdAt) > since);
+    const summary = kudosSummary([], mine).get(kitchenId);
     const dayAgo = Date.now() - 864e5;
     const fresh = new Set<Badge | 'highfive'>(mine.filter(k => millis(k.createdAt) > dayAgo).map(k => k.badge ?? 'highfive'));
     const badges = badgeList(summary).map(([badge, count]) => ({badge, count, fresh: fresh.has(badge)}));

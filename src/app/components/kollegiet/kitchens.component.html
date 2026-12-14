@@ -12,7 +12,8 @@
         </div>
       </div>
 
-      <!-- The trophy shelf: big, it is fine to brag. Gold is for what was won. -->
+      <!-- The trophy shelf: big, it is fine to brag. Gold is for what was won. This semester only. -->
+      <h3 class="season">{{ seasonLabel(season) }}</h3>
       <div class="shelf">
         <div class="tile" [class.gold]="(summary().get(k.id)?.wins ?? 0) > 0">
           <span class="icon">🏆</span><b class="n">{{ summary().get(k.id)?.wins ?? 0 }}</b><span class="label">{{ "KOL_WINS" | translate }}</span>
@@ -36,6 +37,25 @@
           </div>
         }
       </div>
+      <!-- Earlier semesters: a line each, small. -->
+      @if (past().length) {
+        <h3>{{ "KOL_SEASON_PAST" | translate }}</h3>
+        <ul class="past">
+          @for (p of past(); track p.season) {
+            <li>
+              <b class="semester">{{ seasonLabel(p.season) }}</b>
+              <span class="pins">
+                @if (p.counts.wins) { <span class="pin gold">🏆<b>{{ p.counts.wins }}</b></span> }
+                @if (p.counts.titles?.length) { <span class="pin gold">🗳️<b>{{ p.counts.titles!.length }}</b></span> }
+                @if (p.counts.highfives) { <span class="pin">🙌<b>{{ p.counts.highfives }}</b></span> }
+                @for (b of pastBadges(p.counts); track b[0]) {
+                  <span class="pin">{{ "KOL_BADGE_ICON_" + b[0] | translate }}@if (b[1] > 1) {<b>{{ b[1] }}</b>}</span>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      }
       <button mat-button class="guide-link" (click)="guide()"><mat-icon>help</mat-icon> {{ "KOL_GUIDE" | translate }}</button>
 
       <!-- What the kitchen lends out; another kitchen asks with a tap (a note on the board). -->

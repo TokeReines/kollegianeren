@@ -165,6 +165,50 @@ export interface Standing {
   updatedAt: Timestamp;
   // Kudos up to here are in the counts (ops/league.js --daily); older documents only have updatedAt.
   kudosThrough?: Timestamp;
+  // The same counts per semester (semesterOf), so the shelf can show this one: all-time counts fill
+  // up until a new trophy means nothing.
+  seasons?: Record<string, SeasonCounts>;
+}
+
+export interface SeasonCounts {
+  wins?: number;
+  highfives?: number;
+  badges?: Partial<Record<Badge, number>>;
+  titles?: string[];
+}
+
+// A Danish semester as a key: "2027-1" (forår, February to July) or "2026-2" (efterår, August
+// to January), so they sort by time. January belongs to the autumn before it. By UTC month, the same as ops/lib/semester.js.
+export function semesterOf(ms: number): string {
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth();
+  if (m === 0) {
+    return `${y - 1}-2`;
+  }
+  return m >= 7 ? `${y}-2` : `${y}-1`;
+}
+
+// What a kitchen wears in the top bar: the badges and high-fives of the last WORN_DAYS, so a badge
+// says what other kitchens thought of it lately.
+export const WORN_DAYS = 30;
+
+// Each kitchen's counts for one semester: the job's numbers for it, plus the newest kudos of the
+// same semester it has not counted yet.
+export function seasonSummary(standings: Standing[], kudos: Kudos[], season: string): Map<string, KudosSummary> {
+  const counted: Standing[] = standings.map(s => {
+    const c = s.seasons?.[season] ?? {};
+    return {...s, wins: c.wins ?? 0, highfives: c.highfives ?? 0, badges: c.badges ?? {}};
+  });
+  return kudosSummary(counted, kudos.filter(k => k.createdAt && semesterOf(millis(k.createdAt)) === season));
+}
+
+// A kitchen's earlier semesters, newest first, with anything in them.
+export function pastSeasons(standing: Standing | undefined, current: string): {season: string, counts: SeasonCounts}[] {
+  return Object.entries(standing?.seasons ?? {})
+    .filter(([key, c]) => key < current && (c.wins || c.highfives || c.titles?.length || Object.values(c.badges ?? {}).some(n => n)))
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([season, counts]) => ({season, counts}));
 }
 
 export interface KudosSummary {
@@ -443,8 +487,9 @@ export function kollegietNotices(kitchenId: string, seenAt: number, data: {event
         link: {path: '/kollegiet', query: {tab: 'battles'}, fragment: `battle-${b.id}`}});
     }
   }
+  // Kudos of the last two weeks: the list holds WORN_DAYS of them, for the top bar.
   for (const k of data.kudos) {
-    if (k.to === kitchenId && millis(k.createdAt) > seenAt) {
+    if (k.to === kitchenId && millis(k.createdAt) > Math.max(seenAt, now - 14 * 864e5)) {
       notices.push({id: `kudos:${k.id}`, kind: 'kudos', from: k.from, text: k.reason, at: millis(k.createdAt), badge: k.kind === 'badge' ? k.badge : null,
         link: {path: '/kollegiet', query: {tab: 'kitchens', kitchen: kitchenId}}});
     }

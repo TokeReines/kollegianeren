@@ -6,7 +6,7 @@ import {
 import {getDoc, onSnapshot} from '../read-meter';
 import {Observable, ReplaySubject, catchError, combineLatest, distinctUntilChanged, finalize, firstValueFrom, map, of, share, shareReplay, switchMap, timer} from 'rxjs';
 import {
-  Achievement, Badge, KEvent, Kudos, LIVE_HOURS_MAX, NOTES_MAX, POLL_SLOTS, Poll, liveCallId, Post, Profile, Rsvp, Standing, highfiveId, renewedUntil,
+  Achievement, Badge, KEvent, Kudos, LIVE_HOURS_MAX, NOTES_MAX, POLL_SLOTS, Poll, WORN_DAYS, liveCallId, Post, Profile, Rsvp, Standing, highfiveId, renewedUntil,
 } from '../interfaces/kollegiet';
 import {Kitchen} from '../interfaces/kitchen';
 import {dayKey} from '../interfaces/meal';
@@ -87,9 +87,6 @@ export class KollegietService {
       }
       sub.next(by);
     }, err => sub.error(err))), new Map<string, Achievement[]>()).pipe(shareReplay({bufferSize: 1, refCount: true}));
-  // The kitchen's own counts, for the badges it wears in the top bar: one document.
-  readonly myStanding$ = whileSignedIn(this.auth.kitchen$,
-    kid => watchDoc<Standing>(doc(db, 'standings', kid)), null).pipe(shareReplay({bufferSize: 1, refCount: true}));
   // The board's notes and their replies. The notes on their own (a kitchen keeps at most
   // NOTES_PER_KITCHEN up, so the limit holds every kitchen's), so a long thread cannot push other
   // kitchens' notes off the board; then their replies, a listener per 30 notes (Firestore's "in"
@@ -120,12 +117,12 @@ export class KollegietService {
   readonly events$ = this.shared(() => watch<KEvent>(query(collection(db, 'events'),
     where('endsAt', '>=', Timestamp.fromMillis(Date.now() - DAY)), orderBy('endsAt', 'desc'), limit(40))));
   readonly kudos$ = this.shared(() => watch<Kudos>(query(collection(db, 'kudos'), orderBy('createdAt', 'desc'), limit(60))));
-  // For the bell, the badges and the buy page: events, and the kitchen's own kudos of the last two
-  // weeks (newer than the nightly standing, for the badges it wears), fetched when they change.
+  // For the bell, the badges and the buy page: events, and the kitchen's own kudos of the last
+  // WORN_DAYS (what it wears in the top bar), fetched when they change.
   readonly noticeEvents$ = this.pulse.list<KEvent>('events', () => query(collection(db, 'events'),
     where('endsAt', '>=', Timestamp.fromMillis(Date.now() - DAY)), orderBy('endsAt', 'desc'), limit(40)));
   readonly myKudos$ = this.pulse.list<Kudos>('kudos', v => query(collection(db, 'kudos'), where('to', '==', v.kitchenId),
-    where('createdAt', '>=', Timestamp.fromMillis(Date.now() - 14 * DAY)), orderBy('createdAt', 'desc'), limit(60)));
+    where('createdAt', '>=', Timestamp.fromMillis(Date.now() - WORN_DAYS * DAY)), orderBy('createdAt', 'desc'), limit(60)));
   readonly polls$ = this.shared(() => watch<Poll>(query(collection(db, 'polls'),
     where('closesAt', '>=', Timestamp.fromMillis(Date.now() - 14 * DAY)), orderBy('closesAt', 'desc'), limit(20))));
   // When the kitchen last opened Kollegiet and Aktuelt: one document, one listener.
