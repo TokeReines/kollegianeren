@@ -22,7 +22,7 @@ import {ResidentAvatarComponent} from './resident-avatar.component';
       @if (uploading()) {
         <mat-spinner diameter="40" />
       } @else if (kind() === 'resident') {
-        <app-resident-avatar [resident]="{name: name(), image: image(), clId: clId()}" [size]="72" />
+        <app-resident-avatar [resident]="{name: name(), image: image(), clId: clId()}" [seed]="seed()" [size]="72" />
       } @else {
         <app-product-picture [product]="{image: image(), clId: clId()}" [size]="72" />
       }
@@ -59,6 +59,8 @@ export class ImagePickerComponent {
   // Residents are shown as a round photo (or initials of `name`), products on a tile.
   readonly kind = input<'product' | 'resident'>('product');
   readonly name = input('');
+  // The resident's id, so the drawn avatar shown without a photo is theirs.
+  readonly seed = input<string>();
   protected readonly url = signal('');
   protected readonly uploading = signal(false);
 

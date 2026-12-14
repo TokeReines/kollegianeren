@@ -8,7 +8,7 @@ import {parseDanishDate} from './date-adapter';
 import {notBlank} from './validators';
 import {FormControl} from '@angular/forms';
 import {computeStats, heatLevel, periodStart} from './components/stats/stats';
-import {initials, tone} from './components/shared/resident-avatar.component';
+import {AVATAR_BACKGROUNDS, avatarBackground, initials, tone} from './components/shared/resident-avatar.component';
 import {kitchenKey} from './interfaces/kitchen';
 import {inviteLink, isOpen, newCode} from './interfaces/invite';
 import {newestFirst, toThreads} from './interfaces/message';
@@ -465,6 +465,13 @@ describe('everyday fixes', () => {
     expect(parseDanishDate('31.2.2026')?.getTime()).toBeNaN();
     expect(parseDanishDate('2026-11-20')).toBeUndefined();
     expect(parseDanishDate('i går')).toBeUndefined();
+  });
+
+  it('picks the background of a drawn avatar from its seed, the same every time', () => {
+    expect(avatarBackground('abc')).toBe(avatarBackground('abc'));
+    expect(AVATAR_BACKGROUNDS).toContain(avatarBackground('abc'));
+    expect(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(avatarBackground)).size).toBeGreaterThan(1);
+    expect(AVATAR_BACKGROUNDS).toContain(avatarBackground(''));
   });
 
   it('locks a screen to buying with a code of its own, for the login that locked it only', async () => {
