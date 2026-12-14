@@ -1,34 +1,39 @@
-import {Injectable, computed, inject} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
-import {Timestamp, addDoc, deleteDoc, deleteField, doc, limit, orderBy, query, serverTimestamp, updateDoc, where, writeBatch} from 'firebase/firestore';
-import {Observable} from 'rxjs';
-import {db, snapshotOptions, watch} from '../firebase';
-import {
-  GuestRow, Party, PartyGuest, autoEnd, liveGuests, moveLines, moveProductId, newGuestId, openOnParties, partyState, reopenEnd,
-} from '../interfaces/party';
-import {Purchase} from '../interfaces/purchase';
-import {User} from '../interfaces/user';
-import {getDocs} from '../read-meter';
+import {Injectable, computed, inject, signal} from '@angular/core';
+import {toObservable, toSignal} from '@angular/core/rxjs-interop';
+import {Timestamp, addDoc, deleteDoc, deleteField, doc, limit, orderBy, query, serverTimestamp, updateDoc, where} from 'firebase/firestore';
+import {Observable, of, switchMap} from 'rxjs';
+import {watch} from '../firebase';
+import {PARTY_RECENT_DAYS, Party, PartyGuest, autoEnd, liveGuests, newGuestId, partyState, reopenEnd} from '../interfaces/party';
 import {AuthService} from './auth.service';
 import {kitchenCollection, whileSignedIn} from './kitchen-data';
 import {LeagueService} from './league.service';
-import {PurchaseService} from './purchase.service';
 import {UsageService} from './usage.service';
 
 // Parties with guests (interfaces/party.ts, docs/fest.md). One document each, with its guests, what
-// each has bought and how each was settled. Kept until the treasurer closes it, so the list is the
-// parties that are coming, on, or not yet settled: a handful of documents, live. A guest's sale
-// moves the count in the sale's own batch (PurchaseService.sell).
+// each has bought and who has paid their host back. Kept until someone deletes it. The panel
+// watches the ones on or stopped within PARTY_RECENT_DAYS: a handful of documents. Older ones are
+// read only when someone opens "Tidligere fester". A guest's sale moves the count in the sale's own
+// batch (PurchaseService.sell).
 @Injectable({providedIn: 'root'})
 export class PartyService {
   private readonly auth = inject(AuthService);
   private readonly usage = inject(UsageService);
   private readonly league = inject(LeagueService);
-  private readonly purchases = inject(PurchaseService);
+
+  // Fixed when the app starts: a tablet that runs for weeks shows a few parties too many in the
+  // recent list, never too few, and the earlier list starts where this one ends.
+  private readonly recentFrom = Timestamp.fromMillis(Date.now() - PARTY_RECENT_DAYS * 864e5);
 
   readonly parties$: Observable<Party[]> = whileSignedIn(this.auth.kitchen$, kid => watch<Party>(query(
-    kitchenCollection(kid, 'parties'), orderBy('to', 'desc'), limit(20))), [] as Party[]);
+    kitchenCollection(kid, 'parties'), where('to', '>=', this.recentFrom), orderBy('to', 'desc'), limit(30))), [] as Party[]);
   readonly parties = toSignal(this.parties$, {initialValue: []});
+
+  // "Tidligere fester": read once someone asks, then live like the rest.
+  readonly showEarlier = signal(false);
+  readonly earlier = toSignal(toObservable(this.showEarlier).pipe(switchMap(show => show
+    ? whileSignedIn(this.auth.kitchen$, kid => watch<Party>(query(kitchenCollection(kid, 'parties'), where('to', '<', this.recentFrom),
+      orderBy('to', 'desc'), limit(50))), [] as Party[])
+    : of([] as Party[]))), {initialValue: []});
 
   // The minute tick, or the moment the list last changed if that is later: a party started "now"
   // is on at once.
@@ -43,8 +48,6 @@ export class PartyService {
   });
   // The guests the buy page shows.
   readonly guests = computed(() => liveGuests(this.parties(), this.now()));
-  // Kroner not yet settled on any party, for Regnskab's line of guests.
-  readonly open = computed(() => openOnParties(this.parties()));
 
   // On from now (a little back, so the guests are there whatever a screen's clock says) until
   // someone stops it, or autoEnd.
@@ -53,7 +56,7 @@ export class PartyService {
     const now = Date.now();
     return addDoc(kitchenCollection(this.auth.currentKitchenId, 'parties'), {
       title, from: Timestamp.fromMillis(now - 30e3), to: Timestamp.fromMillis(autoEnd(now)),
-      guests: Object.fromEntries(guests.map(g => [newGuestId(), g])), tally: {}, settled: {}, createdAt: serverTimestamp(),
+      guests: Object.fromEntries(guests.map(g => [newGuestId(), g])), tally: {}, paid: {}, createdAt: serverTimestamp(),
     });
   }
 
@@ -77,52 +80,20 @@ export class PartyService {
     return updateDoc(this.ref(party), {[`guests.${newGuestId()}`]: guest});
   }
 
-  // Only one who has bought nothing: a guest with purchases stays until the party is closed.
+  // Only one who has bought nothing: a guest with purchases stays, so the host can see them.
   removeGuest(party: Party, guestId: string) {
-    return updateDoc(this.ref(party), {[`guests.${guestId}`]: deleteField(), [`tally.${guestId}`]: deleteField()});
+    return updateDoc(this.ref(party), {[`guests.${guestId}`]: deleteField(), [`tally.${guestId}`]: deleteField(), [`paid.${guestId}`]: deleteField()});
   }
 
-  // The guest paid the kitchen what is on the party now.
-  setPaid(party: Party, row: GuestRow) {
-    this.usage.act('party-settle');
-    return updateDoc(this.ref(party), {[`settled.${row.id}`]: {how: 'paid', kr: row.kr, at: serverTimestamp()}});
+  // The host's tick: the guest has paid them back. Nothing in Regnskab changes.
+  setPaid(party: Party, guestId: string, paid: boolean) {
+    this.usage.act('party-paid');
+    return updateDoc(this.ref(party), {[`paid.${guestId}`]: paid ? serverTimestamp() : deleteField()});
   }
 
-  // Onto the host's bill: the amount on the host and off the guests' line in Regnskab (moveLines),
-  // and the guest marked settled, together.
-  moveToHost(party: Party, row: GuestRow, host: Pick<User, 'id' | 'name' | 'room'>) {
-    this.usage.act('party-move');
-    const purchases = kitchenCollection(this.auth.currentKitchenId, 'purchases');
-    const batch = writeBatch(db);
-    for (const line of moveLines(party.id, row.id, row.kr, host)) {
-      batch.set(doc(purchases), {...line, timestamp: serverTimestamp()});
-    }
-    batch.update(this.ref(party), {[`settled.${row.id}`]: {how: 'host', kr: row.kr, at: serverTimestamp()}});
-    return batch.commit();
-  }
-
-  // Not settled after all. A move to the host is taken back out of Regnskab, with its notes.
-  async undoSettled(party: Party, row: GuestRow) {
-    const batch = writeBatch(db);
-    if (row.settled?.how === 'host') {
-      const lines = await getDocs(query(kitchenCollection(this.auth.currentKitchenId, 'purchases'),
-        where('productId', '==', moveProductId(party.id, row.id))));
-      lines.docs.forEach(d => this.purchases.takeBack(batch, {id: d.id, ...d.data(snapshotOptions)} as Purchase));
-    }
-    batch.update(this.ref(party), {[`settled.${row.id}`]: deleteField()});
-    return batch.commit();
-  }
-
-  // Removes the party, and the guests' names with it. Their purchases are not touched: they stay on
-  // the guests' line in Regnskab. The rules want everyone in the tally settled, so a guest whose
-  // purchases were all taken back leaves the tally first.
-  async close(party: Party) {
-    this.usage.act('party-close');
-    const nothing = Object.entries(party.tally ?? {})
-      .filter(([id, t]) => !party.settled?.[id] && !Number(t.units) && Math.abs(Number(t.kr) || 0) < 0.005).map(([id]) => `tally.${id}`);
-    if (nothing.length) {
-      await updateDoc(this.ref(party), Object.fromEntries(nothing.map(path => [path, deleteField()])));
-    }
+  // Removes the party, and the guests' names with it. Their purchases stay on the hosts' bills.
+  remove(party: Party) {
+    this.usage.act('party-delete');
     return deleteDoc(this.ref(party));
   }
 

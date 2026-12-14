@@ -18,12 +18,10 @@ import {TranslateService} from '../../services/translate.service';
 import {sortValue} from '../../table-sort';
 import {TranslatePipe} from '../../translate.pipe';
 import type {Cell, Sheet} from 'write-excel-file/browser';
-import {AccountRow, Period, Table, TableCell, accounts, dayTable, kroner, matchesSearch, paymentMessage, paymentTable, periodEnded, periodRange, productTable,
+import {AccountRow, Period, Table, TableCell, accounts, dayTable, kroner, matchesSearch, partyTable, paymentMessage, paymentTable, periodEnded, periodRange, productTable,
   sinceSettled, sumRows, toCsv, toTable} from './accounting';
 import {MatCheckboxModule} from '@angular/material/checkbox';
 import {MatDialog} from '@angular/material/dialog';
-import {GUESTS_ID} from '../../interfaces/party';
-import {PartyService} from '../../services/party.service';
 import {UsageService} from '../../services/usage.service';
 import {AccountingService} from './accounting.service';
 import {MobilePayComponent} from './mobilepay.component';
@@ -45,16 +43,6 @@ export class AccountingComponent {
   private readonly notify = inject(Notify);
   private readonly accounting = inject(AccountingService);
   private readonly dialog = inject(MatDialog);
-  // Party guests' purchases are one line, "Gæster" (interfaces/party.ts). It is settled on the
-  // parties, guest by guest, so it has no tick here: it shows what is still open there.
-  protected readonly guestsOpen = inject(PartyService).open;
-  protected readonly isGuests = (row: AccountRow) => row.userId === GUESTS_ID;
-  protected readonly hasGuests = computed(() => this.accounts().rows.some(r => this.isGuests(r)));
-  // What the guests bought in the period (less what was moved to hosts), and what there is to collect
-  // from the residents: the guests' line is not part of it.
-  protected readonly guestsTotal = computed(() => this.accounts().rows.filter(r => this.isGuests(r)).reduce((sum, r) => sum + r.total, 0));
-  protected readonly toCollect = computed(() => Math.round((this.accounts().sums.total - this.guestsTotal()) * 100) / 100);
-
   // Siden sidste afregning: from the day after the newest period someone was marked paid for.
   private readonly settledTo = toSignal(this.accounting.lastSettled$, {initialValue: null});
   protected readonly sinceLast = computed(() => sinceSettled(this.settledTo()));
@@ -91,7 +79,7 @@ export class AccountingComponent {
   // Only the residents who still owe (or have money to get back).
   protected readonly unpaidOnly = signal(false);
   // Residents with something to settle, and how many of them have.
-  private readonly owing = computed(() => this.accounts().rows.filter(r => r.total !== 0 && !this.isGuests(r)));
+  private readonly owing = computed(() => this.accounts().rows.filter(r => r.total !== 0));
   protected readonly paidCount = computed(() => this.owing().filter(r => this.paid(r)).length);
   protected readonly owingCount = computed(() => this.owing().length);
   protected readonly outstanding = computed(() => this.owing().filter(r => !this.paid(r)).reduce((sum, r) => sum + r.total, 0));
@@ -208,7 +196,9 @@ export class AccountingComponent {
         [t('ACCOUNTING_SHEET_UNITS'), this.sheet('units')],
         [t('ACCOUNTING_SHEET_PRODUCTS'), productTable(rows, this.accounts().products, retail, t)],
         [t('ACCOUNTING_SHEET_DAYS'), dayTable(this.purchases(), rows, t)],
-        ...(this.ended() ? [[t('ACCOUNTING_SHEET_PAYMENTS'), paymentTable(rows.filter(r => !this.isGuests(r)), this.settlement()?.paid, t)] as [string, Table]] : []),
+        // Why a host's line is long: the parties their guests bought at. Only when there were any.
+        ...(rows.some(r => r.parties.length) ? [[t('ACCOUNTING_SHEET_PARTIES'), partyTable(this.purchases(), rows, t)] as [string, Table]] : []),
+        ...(this.ended() ? [[t('ACCOUNTING_SHEET_PAYMENTS'), paymentTable(rows, this.settlement()?.paid, t)] as [string, Table]] : []),
       ];
       // Loaded on first use; only the treasurer ever needs it.
       const {default: writeXlsxFile} = await import('write-excel-file/browser');

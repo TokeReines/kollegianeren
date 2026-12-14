@@ -7,7 +7,7 @@ import {MatSort, MatSortModule} from '@angular/material/sort';
 import {MatTableDataSource, MatTableModule} from '@angular/material/table';
 import {Purchase, canTakeBack} from '../../../interfaces/purchase';
 import {isBillLine} from '../../../interfaces/meal';
-import {isGuestMove, isGuestPurchase} from '../../../interfaces/party';
+import {isGuestPurchase} from '../../../interfaces/party';
 import {millis} from '../../../time';
 import {AuthService} from '../../../services/auth.service';
 import {Notify} from '../../../services/notify.service';
@@ -73,24 +73,17 @@ export class HistoryBottomSheetComponent {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  // A food club bill line is only taken back with the whole bill, from the dinner; a party guest
-  // moved to the host's bill only on the party.
+  // A food club bill line is only taken back with the whole bill, from the dinner.
   protected readonly isBillLine = isBillLine;
-  protected readonly isGuestMove = isGuestMove;
 
-  // The party a guest's purchase belongs to, while it is still there (a closed party is deleted).
-  private partyOf(p: Purchase) {
-    return isGuestPurchase(p) ? this.parties().find(x => x.id === p.party && !!p.guest && p.guest in (x.guests ?? {})) : undefined;
-  }
-
-  // A guest's purchase says "Gæster": the guest's own name while the party is there.
+  // A guest's purchase is on the host: "Emil, gæst hos Anna" while the party is there, else the host.
   protected buyer(p: Purchase): string {
-    const guest = p.guest ? this.partyOf(p)?.guests[p.guest] : undefined;
-    return guest ? `${guest.name} (${this.i18n.t('PARTY_GUEST')})` : p.userName;
+    const guest = isGuestPurchase(p) && p.guest ? this.parties().find(x => x.id === p.party)?.guests[p.guest] : undefined;
+    return guest ? `${guest.name}, ${this.i18n.t('PARTY_GUEST_OF')} ${p.userName}` : p.userName;
   }
 
   protected canUndo(p: Purchase): boolean {
-    if (isBillLine(p) || isGuestMove(p)) {
+    if (isBillLine(p)) {
       return false;
     }
     return canTakeBack(millis(p.timestamp) || Date.now(), this.now(), this.canManage());
@@ -123,7 +116,7 @@ export class HistoryBottomSheetComponent {
     // A product made inactive since is looked up on its own, so its stock and count still come back.
     const product = this.products().find(x => x.id === p.productId)
       ?? await this.productService.get(p.productId).catch(() => undefined);
-    this.purchaseService.remove(p, product, !!this.partyOf(p)).then(
+    this.purchaseService.remove(p, product).then(
       () => this.notify.info(t('BEERSYSTEM_UNDONE')),
       e => {
         this.removing.update(ids => new Set([...ids].filter(id => id !== p.id)));

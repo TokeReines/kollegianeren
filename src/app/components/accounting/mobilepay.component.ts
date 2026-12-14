@@ -11,9 +11,8 @@ import {Notify} from '../../services/notify.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {AccountingService} from './accounting.service';
 
-// The kitchen's MobilePay number, which the messages to residents and to party guests ask them to
-// pay to: shown where money is asked for (Regnskab, the parties), and changed right there by the
-// treasurer or the owner.
+// The kitchen's MobilePay number, which the messages to residents ask them to pay to: shown at the
+// top of Regnskab, and changed right there by the treasurer or the owner.
 @Component({
   selector: 'app-mobilepay',
   imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslatePipe],

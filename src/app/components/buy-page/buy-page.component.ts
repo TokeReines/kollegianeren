@@ -39,7 +39,8 @@ interface Buyer {
   id: string;
   name: string;
   user?: User;
-  guest?: GuestBuyer;
+  // A guest buys on their host's bill.
+  guest?: {guest: GuestBuyer, host: User};
 }
 
 // How long the confirmation of a purchase stays in the bar.
@@ -89,11 +90,15 @@ export class BuyPageComponent {
   // Guests at the parties that are on (interfaces/party.ts): above the residents, while it lasts.
   private readonly party = inject(PartyService);
   protected readonly liveParties = this.party.live;
-  protected readonly guests = computed(() => this.party.guests().map(g => ({...g, key: guestKey(g.partyId, g.guestId)})));
+  // Each with their host, whose bill they buy on; a guest whose host has moved out is not shown.
+  protected readonly guests = computed(() => this.party.guests().flatMap(g => {
+    const host = this.residents().find(u => u.id === g.hostId);
+    return host ? [{...g, host, key: guestKey(g.partyId, g.guestId)}] : [];
+  }));
   protected readonly buyers = computed(() => this.buyerIds().map((id): Buyer | null => {
     const user = this.residents().find(u => u.id === id);
     const guest = user ? undefined : this.guests().find(g => g.key === id);
-    return user ? {id, name: user.name, user} : guest ? {id, name: guest.name, guest} : null;
+    return user ? {id, name: user.name, user} : guest ? {id, name: guest.name, guest: {guest, host: guest.host}} : null;
   }).filter((b): b is Buyer => !!b));
   protected readonly perPerson = computed(() => (this.product()?.price ?? 0) * this.amount());
 
@@ -172,10 +177,9 @@ export class BuyPageComponent {
     return this.buyerIds().includes(id);
   }
 
-  // The room of the resident who brought the guest: under "Gæster", that says whose guest it is.
+  // The room of the resident who brought the guest, and pays: under "Gæster", that says whose guest it is.
   protected hostRoom(guest: GuestBuyer): string {
-    const hostId = this.party.parties().find(p => p.id === guest.partyId)?.guests[guest.guestId]?.hostId;
-    return this.residents().find(u => u.id === hostId)?.room ?? '';
+    return this.residents().find(u => u.id === guest.hostId)?.room ?? '';
   }
 
   // Another product starts over at one, as before.
@@ -258,7 +262,7 @@ export class BuyPageComponent {
     this.dialog.open(HouseBattlesPanelComponent, {width: '560px', maxWidth: '96vw', autoFocus: 'dialog'});
   }
 
-  // The kitchen's parties with guests: make one, add guests, settle afterwards.
+  // The kitchen's parties with guests: make one, add guests, see who owes their host afterwards.
   protected async openParties() {
     const {PartyPanelComponent} = await import('../party/party-panel.component');
     this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});

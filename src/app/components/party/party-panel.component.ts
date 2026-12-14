@@ -1,6 +1,6 @@
 import {Component, computed, inject} from '@angular/core';
-import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
-import {filter, map} from 'rxjs';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {filter} from 'rxjs';
 import {MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
 import {NavigationStart, Router} from '@angular/router';
 import {MatButtonModule} from '@angular/material/button';
@@ -10,25 +10,22 @@ import {Notify} from '../../services/notify.service';
 import {PartyService} from '../../services/party.service';
 import {millis} from '../../time';
 import {TranslatePipe} from '../../translate.pipe';
-import {AccountingService} from '../accounting/accounting.service';
-import {MobilePayComponent} from '../accounting/mobilepay.component';
 import {AuthService} from '../../services/auth.service';
 import {openLock} from '../toolbar/lock';
 import {PartyCardComponent} from './party-card.component';
 import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-dialogs';
 
 // The kitchen's parties with guests, opened from the buy page (the "Fest" button, or a tap on a
-// party's strip) and from Regnskab's line of guests: make one, add guests, and settle afterwards.
-// On now first, then coming, then the ones not yet closed.
+// party's strip) and from the party mark on a host in Regnskab: make one, add guests, and see who
+// owes their host what afterwards. On now first, then the ones of the last month; older ones on
+// request.
 @Component({
   selector: 'app-party-panel',
-  imports: [MobilePayComponent, MatDialogModule, MatButtonModule, MatIconModule, TranslatePipe, PartyCardComponent],
+  imports: [MatDialogModule, MatButtonModule, MatIconModule, TranslatePipe, PartyCardComponent],
   template: `
     <h2 mat-dialog-title>{{ "PARTY_TITLE" | translate }}</h2>
     <div mat-dialog-content>
       <p class="hint">{{ "PARTY_PANEL_INTRO" | translate }}</p>
-      <!-- Where the guests pay: the kitchen's number, changed right here by the treasurer. -->
-      <app-mobilepay class="pay" />
       @if (manage() && live()) {
         <!-- A manager's login on the screen the guests use, while a party is on: offer to lock it to buying. -->
         <div class="lock">
@@ -39,9 +36,22 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
       }
       <div class="list">
         @for (p of parties(); track p.id) {
-          <app-party-card [party]="p" [mobilePay]="mobilePay()" />
+          <app-party-card [party]="p" />
         } @empty {
           <p class="hint none">{{ "PARTY_NONE" | translate }}</p>
+        }
+        <!-- Older parties stay until someone deletes them, so a host can still look up who owes. -->
+        @if (showEarlier()) {
+          @if (earlier().length) {
+            <h3>{{ "PARTY_EARLIER" | translate }}</h3>
+            @for (p of earlier(); track p.id) {
+              <app-party-card [party]="p" />
+            }
+          } @else {
+            <p class="hint none">{{ "PARTY_NO_EARLIER" | translate }}</p>
+          }
+        } @else {
+          <button mat-button type="button" class="earlier" (click)="showEarlier.set(true)"><mat-icon>history</mat-icon> {{ "PARTY_EARLIER" | translate }}</button>
         }
       </div>
     </div>
@@ -56,7 +66,8 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
   styles: `
     .hint { color: var(--mat-sys-on-surface-variant); margin: 0 0 12px; }
     .hint b { color: var(--mat-sys-on-surface); white-space: nowrap; }
-    .pay { margin-bottom: 12px; }
+    h3 { margin: 8px 0 0; font: var(--mat-sys-title-small); color: var(--mat-sys-on-surface-variant); }
+    .earlier { align-self: flex-start; }
     .lock { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 4px 4px 4px 12px; border-radius: 12px;
       border: 1px solid var(--mat-sys-outline-variant); color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
     .lock span { flex: 1; }
@@ -73,14 +84,15 @@ export class PartyPanelComponent {
   protected readonly manage = this.auth.canManage;
   protected readonly locked = this.auth.locked;
 
-  // Off to Regnskab (the MobilePay number) or anywhere else: the panel goes with it.
+  // Off anywhere else: the panel goes with it.
   constructor() {
     inject(Router).events.pipe(filter(e => e instanceof NavigationStart), takeUntilDestroyed()).subscribe(() => this.ref.close());
   }
-  // The number guests pay to: the kitchen's, set under Regnskab.
-  protected readonly mobilePay = toSignal(inject(AccountingService).settings$.pipe(map(s => s?.mobilePay ?? '')), {initialValue: ''});
 
   protected readonly live = computed(() => this.party.parties().some(p => partyState(p, this.party.now()) === 'live'));
+
+  protected readonly showEarlier = this.party.showEarlier;
+  protected readonly earlier = this.party.earlier;
 
   protected readonly parties = computed(() => {
     const now = this.party.now();

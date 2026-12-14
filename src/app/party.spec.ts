@@ -1,14 +1,14 @@
 import {Timestamp} from 'firebase/firestore';
 import {
-  GUESTS_ID, Party, autoEnd, canClose, guestMessage, guestName, guestRow, hostGroups, isGuestMove, isGuestPurchase, isSettled, liveGuests, moveLines,
-  newGuestId, openOnParties, partySums, partyState, partyUnused, reopenEnd,
+  PARTY_STALE_DAYS, Party, autoEnd, guestMessage, guestName, guestRow, hasBought, hostGroups, isGuestPurchase, liveGuests, newGuestId, partyStale,
+  partyState, partySums, partySummary, reopenEnd,
 } from './interfaces/party';
 
 const NOW = Date.UTC(2026, 11, 31, 21);
 const party = (extra: Partial<Party> = {}): Party => ({
   id: 'p1', title: 'Nytårsfest', from: Timestamp.fromMillis(NOW - 3600e3), to: Timestamp.fromMillis(NOW + 9 * 3600e3),
   guests: {e1: {name: 'Emil', hostId: 'a'}, s1: {name: 'Sofie', hostId: 'a'}, j1: {name: 'Jonas', hostId: 'b'}},
-  tally: {e1: {units: 14, kr: 90}, j1: {units: 11, kr: 72}}, settled: {}, createdAt: Timestamp.fromMillis(NOW - 7200e3), ...extra,
+  tally: {e1: {units: 14, kr: 90}, j1: {units: 11, kr: 72}}, paid: {}, createdAt: Timestamp.fromMillis(NOW - 7200e3), ...extra,
 });
 const residents = [{id: 'b', name: 'Bo', room: '334'}, {id: 'a', name: 'Anna', room: '328'}];
 
@@ -31,46 +31,37 @@ describe('parties with guests', () => {
     expect(gone[1].guests).toHaveLength(2);
   });
 
-  it('adds up what the guests bought, paid and still owe', () => {
-    expect(partySums(party())).toEqual({guests: 3, units: 25, kr: 162, paid: 0, moved: 0, open: 162});
-    const settled = party({settled: {e1: {how: 'paid', kr: 90, at: null}, j1: {how: 'host', kr: 72, at: null}}});
-    expect(partySums(settled)).toEqual({guests: 3, units: 25, kr: 162, paid: 90, moved: 72, open: 0});
-    expect(openOnParties([party(), settled])).toBe(162);
+  it('adds up what the guests bought, and what they have paid their hosts back', () => {
+    expect(partySums(party())).toEqual({guests: 3, units: 25, kr: 162, paid: 0, owed: 162});
+    const ticked = party({paid: {e1: null}});
+    expect(partySums(ticked)).toEqual({guests: 3, units: 25, kr: 162, paid: 90, owed: 72});
+    expect(guestRow(ticked, 'e1')).toMatchObject({name: 'Emil', units: 14, kr: 90, paid: true});
+    // Per host too.
+    expect(hostGroups(ticked, residents).map(g => [g.host?.room, g.sums.kr, g.sums.owed])).toEqual([['328', 90, 0], ['334', 72, 72]]);
+    // Prices that are not whole øre add up to the øre.
+    expect(partySums(party({tally: {e1: {units: 3, kr: 0.1 + 0.2}}})).kr).toBe(0.3);
   });
 
-  it('shows a purchase after settling as a difference, and one taken back as a negative one', () => {
-    const p = party({settled: {e1: {how: 'paid', kr: 84, at: null}, j1: {how: 'paid', kr: 78, at: null}}});
-    expect(guestRow(p, 'e1').open).toBe(6);
-    expect(guestRow(p, 'j1').open).toBe(-6);
-    expect(isSettled(guestRow(p, 'e1'))).toBe(false);
-    // Nothing bought is nothing to settle.
-    expect(guestRow(p, 's1')).toMatchObject({units: 0, kr: 0, open: 0, settled: null});
-    expect(isSettled(guestRow(p, 's1'))).toBe(true);
+  it('counts a guest as having bought only what still counts', () => {
+    expect(hasBought(guestRow(party(), 'e1'))).toBe(true);
+    expect(hasBought(guestRow(party(), 's1'))).toBe(false);
+    expect(hasBought(guestRow(party({tally: {s1: {units: 0, kr: 0}}}), 's1'))).toBe(false);
   });
 
-  it('can be closed only when every guest is settled; one nobody bought at always', () => {
-    expect(canClose(party())).toBe(false);
-    expect(canClose(party({settled: {e1: {how: 'paid', kr: 90, at: null}}}))).toBe(false);
-    expect(canClose(party({settled: {e1: {how: 'paid', kr: 90, at: null}, j1: {how: 'host', kr: 72, at: null}}}))).toBe(true);
-    expect(canClose(party({tally: {}}))).toBe(true);
-    // Prices that are not whole øre still settle.
-    expect(canClose(party({tally: {e1: {units: 3, kr: 0.1 + 0.2}}, settled: {e1: {how: 'paid', kr: 0.3, at: null}}}))).toBe(true);
+  it('tells a guest\'s purchase on the host by the party and the guest on it', () => {
+    expect(isGuestPurchase({party: 'p1', guest: 'e1'})).toBe(true);
+    expect(isGuestPurchase({party: 'p1'})).toBe(false);
+    expect(isGuestPurchase({})).toBe(false);
   });
 
-  it('moves a guest to the host as a pair of lines that add up to nothing', () => {
-    const [host, guests] = moveLines('p1', 'j1', 72, {id: 'b', name: 'Bo', room: '334'});
-    expect(host).toMatchObject({productId: 'fest-p1-j1', amount: 1, price: 72, userId: 'b', userName: 'Bo', userRoom: '334'});
-    expect(guests).toMatchObject({productId: 'fest-p1-j1', amount: 0, price: -72, userId: GUESTS_ID, userRoom: null});
-    expect(host.price + guests.price).toBe(0);
-    expect(isGuestMove(host)).toBe(true);
-    expect(isGuestMove({productId: 'madklub-2026-12-31'})).toBe(false);
-    expect(isGuestMove({productId: 'abc'})).toBe(false);
+  it('hands the buy page each guest with their party and host', () => {
+    expect(liveGuests([party()], NOW)[0]).toEqual({partyId: 'p1', partyTitle: 'Nytårsfest', guestId: 'e1', name: 'Emil', hostId: 'a'});
   });
 
-  it('tells a guest\'s own purchase from a resident\'s and from a move line', () => {
-    expect(isGuestPurchase({userId: GUESTS_ID, party: 'p1'})).toBe(true);
-    expect(isGuestPurchase({userId: GUESTS_ID})).toBe(false);
-    expect(isGuestPurchase({userId: 'a', party: 'p1'})).toBe(false);
+  it('reminds about a party stopped more than three months ago, and only then', () => {
+    const stopped = (daysAgo: number) => ({to: Timestamp.fromMillis(NOW - daysAgo * 864e5)});
+    expect(partyStale(stopped(PARTY_STALE_DAYS + 1), NOW)).toBe(true);
+    expect(partyStale(stopped(PARTY_STALE_DAYS - 1), NOW)).toBe(false);
   });
 
   it('takes a guest\'s name trimmed, and not one already at the party', () => {
@@ -86,13 +77,6 @@ describe('parties with guests', () => {
       expect(newGuestId()).toMatch(/^[a-z0-9]{8}$/);
     }
     expect(newGuestId(() => 0.999999)).toBe('99999999');
-  });
-
-  it('counts a party as unused when nothing bought still counts and nobody is settled', () => {
-    expect(partyUnused({tally: {}, settled: {}})).toBe(true);
-    expect(partyUnused({tally: {a: {units: 0, kr: 0}}, settled: {}})).toBe(true);
-    expect(partyUnused({tally: {a: {units: 1, kr: 7}}, settled: {}})).toBe(false);
-    expect(partyUnused({tally: {a: {units: 0, kr: 0}}, settled: {a: {how: 'paid', kr: 7, at: Timestamp.now()}}})).toBe(false);
   });
 
   it('runs until stopped, and only stops by itself at the first noon at least 12 hours on', () => {
@@ -113,14 +97,26 @@ describe('parties with guests', () => {
     expect(reopenEnd(started(local(28, 19)), local(31, 23))).toBeNull();
   });
 
-  it('writes the message to a guest, with the number only when the kitchen has one', () => {
+  it('writes the host\'s message to a guest', () => {
+    const texts: Record<string, string> = {PARTY_MESSAGE: 'Hej {name}. Tak for sidst til {party}. Du købte {units} stk. for {kr} kr. på min regning.'};
+    expect(guestMessage(guestRow(party(), 'j1'), 'Nytårsfest', k => texts[k]))
+      .toBe('Hej Jonas. Tak for sidst til Nytårsfest. Du købte 11 stk. for 72,00 kr. på min regning.');
+  });
+
+  it('sums the party up as text, per host or for all, with who has paid', () => {
     const texts: Record<string, string> = {
-      PARTY_MESSAGE_OWE: 'Hej {name}. Tak for sidst til {party}. Du købte {units} stk. for {kr} kr.',
-      PARTY_MESSAGE_PAY: 'Send beløbet på MobilePay til {number}.', PARTY_MESSAGE_THANKS: 'Tak!',
+      PARTY_SUMMARY_HOST: 'Vært: {host}', PARTY_SUMMARY_GUEST: '{name}: {units} stk., {kr} kr.', PARTY_SUMMARY_SUM: 'I alt: {units} stk., {kr} kr.',
+      PARTY_SUMMARY_OWED: 'mangler {kr} kr.', PARTY_SUMMARY_ALL_PAID: 'alle har betalt', PARTY_SUMMARY_TOTAL: 'Hele festen.', PARTY_PAID_ME: 'betalt',
+      PARTY_NOTHING: 'Intet købt endnu', PARTY_HOST_GONE: 'en beboer, der er flyttet',
     };
-    const row = guestRow(party(), 'j1');
-    expect(guestMessage(row, 'Nytårsfest', ' 12 34 56 78 ', k => texts[k]))
-      .toBe('Hej Jonas. Tak for sidst til Nytårsfest. Du købte 11 stk. for 72,00 kr. Send beløbet på MobilePay til 12 34 56 78. Tak!');
-    expect(guestMessage(row, 'Nytårsfest', '', k => texts[k])).toBe('Hej Jonas. Tak for sidst til Nytårsfest. Du købte 11 stk. for 72,00 kr. Tak!');
+    const groups = hostGroups(party({paid: {e1: null}}), residents);
+    expect(partySummary('Nytårsfest', 'tor. 31/12', [groups[0]], k => texts[k])).toBe([
+      '🎉 Nytårsfest, tor. 31/12', '', 'Vært: 328 Anna', '', 'Emil: 14 stk., 90,00 kr. ✅ betalt', '', 'I alt: 14 stk., 90,00 kr. · alle har betalt',
+    ].join('\n'));
+    const all = partySummary('Nytårsfest', 'tor. 31/12', groups, k => texts[k]);
+    expect(all).toContain('Vært: 334 Bo\n\nJonas: 11 stk., 72,00 kr.\n\nI alt: 11 stk., 72,00 kr. · mangler 72,00 kr.');
+    expect(all.endsWith('Hele festen. I alt: 25 stk., 162,00 kr. · mangler 72,00 kr.')).toBe(true);
+    // Sofie bought nothing and is left out.
+    expect(all).not.toContain('Sofie');
   });
 });

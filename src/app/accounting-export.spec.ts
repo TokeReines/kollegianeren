@@ -1,7 +1,7 @@
 import {Timestamp} from 'firebase/firestore';
 import {tidyProductName} from './interfaces/product';
 import {
-  Bought, accounts, dayTable, lastSettled, paymentTable, productKey, productTable, sinceSettled, toCsv,
+  Bought, accounts, dayTable, lastSettled, partyTable, paymentTable, productKey, productTable, sinceSettled, toCsv,
 } from './components/accounting/accounting';
 
 const t = (key: string) => key;
@@ -113,5 +113,37 @@ describe('product names as saved', () => {
     expect(tidyProductName('Peps med/uden Marx')).toBe('Peps med/uden Marx');
     expect(tidyProductName('pant')).toBe('Pant');
     expect(tidyProductName('Egekilde m/ hyldeblomst')).toBe('Egekilde m/ Hyldeblomst');
+  });
+});
+
+describe('Regnskab: parties', () => {
+  const guest = (b: Bought, party: string, partyTitle: string, g: string): Bought => ({...b, party, partyTitle, guest: g});
+  const purchases = [
+    line('u1', 'Anna', '101', 'Tuborg', 2, 15, '2026-12-13'),
+    guest(line('u1', 'Anna', '101', 'Tuborg', 3, 22.5, '2026-12-13'), 'f1', 'Julefrokost', 'g1'),
+    guest(line('u1', 'Anna', '101', 'Cola', 1, 6, '2026-12-14'), 'f1', 'Julefrokost', 'g2'),
+    guest(line('u1', 'Anna', '101', 'Tuborg', 1, 7.5, '2026-12-14'), 'f1', 'Julefrokost', 'g1'),
+    guest(line('u2', 'Bo', '102', 'Tuborg', 4, 30, '2026-12-13'), 'f1', 'Julefrokost', 'g3'),
+    line('u3', 'Cille', '103', 'Tuborg', 1, 7.5, '2026-12-13'),
+  ];
+
+  it('marks the hosts whose guests bought on their bill, and counts it as theirs', () => {
+    const a = accounts(purchases);
+    const anna = a.rows.find(r => r.userId === 'u1')!;
+    expect(anna.parties).toEqual(['Julefrokost']);
+    expect(anna.total).toBe(51);
+    expect(a.rows.find(r => r.userId === 'u3')!.parties).toEqual([]);
+  });
+
+  it('lists each party per host: the first day, the guests, what they bought', () => {
+    const a = accounts(purchases);
+    const table = partyTable(purchases, a.rows, t);
+    expect(table.rows).toEqual([
+      [new Date(Date.UTC(2026, 11, 13)), 'Julefrokost', 'Anna', '101', 2, 5, 36],
+      [new Date(Date.UTC(2026, 11, 13)), 'Julefrokost', 'Bo', '102', 1, 4, 30],
+    ]);
+    expect(table.footer).toEqual(['ACCOUNTING_SUM', '', '', '', 3, 9, 66]);
+    // Only the residents shown.
+    expect(partyTable(purchases, a.rows.filter(r => r.userId === 'u2'), t).rows).toHaveLength(1);
   });
 });

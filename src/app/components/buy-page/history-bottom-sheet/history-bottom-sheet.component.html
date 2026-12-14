@@ -31,8 +31,6 @@
         <button mat-button (click)="remove(purchase)"><mat-icon>undo</mat-icon> {{ "BEERSYSTEM_UNDO" | translate }}</button>
       } @else if (isBillLine(purchase)) {
         <span class="bill-hint">{{ "HISTORY_BILL_HINT" | translate }}</span>
-      } @else if (isGuestMove(purchase)) {
-        <span class="bill-hint">{{ "HISTORY_MOVE_HINT" | translate }}</span>
       }
     </td>
   </ng-container>

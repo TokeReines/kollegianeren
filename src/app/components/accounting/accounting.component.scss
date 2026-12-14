@@ -201,38 +201,14 @@
 }
 
 // The line of party guests is settled on the parties: a note above the table, and a link in its row.
-.guests-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 4px 4px 4px 12px;
-  border-radius: 12px;
-  background: var(--mat-sys-surface-container);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-medium);
 
-  mat-icon {
-    flex: none;
-    color: var(--mat-sys-tertiary);
-  }
-
-  span {
-    flex: 1;
-    min-width: 0;
-  }
-
-  b {
-    color: var(--mat-sys-on-surface);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  b.due {
-    color: var(--mat-sys-error);
-  }
-}
-
-.guests {
-  white-space: nowrap;
+// The mark on a host's name when party guests bought on their bill.
+.fest {
+  --mat-icon-button-state-layer-size: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  margin: -6px 0 -6px 2px;
+  vertical-align: middle;
+  color: var(--mat-sys-tertiary);
 }

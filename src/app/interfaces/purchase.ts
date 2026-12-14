@@ -12,8 +12,9 @@ export interface Purchase {
   userName: string;
   userRoom: string | null;
   timestamp: Timestamp;
-  // A party guest's purchase (interfaces/party.ts): userId is GUESTS_ID, and these say whose it is.
+  // A party guest's purchase (interfaces/party.ts), on the host: the party, its title then, and the guest.
   party?: string;
+  partyTitle?: string;
   guest?: string;
 }
 

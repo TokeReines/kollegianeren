@@ -107,9 +107,8 @@ async function realScore(battle, kid, tally) {
     // battle, when it has ended.
     case 'drinks': {
       const purchases = await get(k.collection('purchases').where('timestamp', '>=', from).where('timestamp', '<', to));
-      // A food club bill split into Regnskab (productId madklub-…) is dinner, not drinks, and a
-      // party guest moved to the host's bill (fest-…) was counted when the guest bought.
-      return purchases.filter(p => !/^(madklub|fest)-/.test(String(p.get('productId'))))
+      // A food club bill split into Regnskab (productId madklub-…) is dinner, not drinks.
+      return purchases.filter(p => !String(p.get('productId')).startsWith('madklub-'))
         .reduce((n, p) => n + (Number(p.get('amount')) || 0), 0);
     }
     case 'beer': {
