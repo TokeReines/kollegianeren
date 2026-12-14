@@ -1047,7 +1047,6 @@
   "LOCK_FORGOT_TEXT": "Log ud, og log ind igen med køkkenets email og adgangskode. Så er låsen væk.",
   "LOCK_TABLET_TIP": "Står skærmen fast i køkkenet? Opret hellere et tablet-login til den under Adgang. Det kan aldrig se regnskab eller ændre produkter og beboere, heller ikke uden lås.",
   "LOCK_TABLET_TIP_LINK": "Gå til Adgang",
-  "LOCK_CHECK_TEXT": "Skærmen er låst. Skriv låsens kode for at tilføje en gæst.",
   "PARTY_MESSAGE": "Hej {name}. Tak for sidst til {party}. Du købte {units} stk. for {kr} kr. på min regning. Send gerne beløbet til mig på MobilePay. Tak!",
   "PARTY_COPY_SUMMARY": "Kopiér opsummering",
   "PARTY_COPY_HOST": "Kopiér opsummering af værtens gæster",
@@ -1087,9 +1086,12 @@
   "PRODUCTS_COUNT_DISCARD": "Kassér optællingen?",
   "PRODUCTS_COUNT_DISCARD_OK": "Kassér",
   "STATS_SHRINK": "Svind",
-  "STATS_SHRINK_INTRO": "Det, optællinger af lageret har fundet manglende, til indkøbspris.",
+  "STATS_SHRINK_INTRO": "Forskellen, når lageret er talt op: minus er det, der manglede, plus det, der var for meget. Regnet i indkøbspris, eller salgspris, hvis varen ikke har en.",
   "STATS_SHRINK_TOTAL": "De seneste 6 måneder:",
   "STATS_SHRINK_PRODUCTS": "Varer med mest svind",
   "STATS_MONTH": "Måned",
-  "PRODUCTS_COUNT_PRODUCT": "vare talt"
+  "PRODUCTS_COUNT_PRODUCT": "vare talt",
+  "PRODUCTS_COUNT_OFFLINE": "Venter på forbindelse. Lageret, I tæller op imod, skal være det aktuelle.",
+  "USAGE_DO_LOCK": "Skærm låst til køb",
+  "USAGE_DO_UNLOCK": "Skærm låst op"
 }

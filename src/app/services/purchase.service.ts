@@ -1,12 +1,12 @@
 import {Injectable, inject} from '@angular/core';
-import {WriteBatch, doc, increment, limit, orderBy, query, serverTimestamp, where, writeBatch} from 'firebase/firestore';
+import {WriteBatch, deleteField, doc, increment, limit, orderBy, query, serverTimestamp, updateDoc, where, writeBatch} from 'firebase/firestore';
 import {Observable} from 'rxjs';
 import {Product, tracksStock} from '../interfaces/product';
 import {GuestBuyer, isGuestPurchase} from '../interfaces/party';
 import {Purchase} from '../interfaces/purchase';
 import {User} from '../interfaces/user';
 import {db, snapshotOptions} from '../firebase';
-import {getDoc, getDocs} from '../read-meter';
+import {getDocs} from '../read-meter';
 import {AuthService} from './auth.service';
 import {HouseBattleService} from './house-battle.service';
 import {LeagueService} from './league.service';
@@ -53,8 +53,10 @@ export class PurchaseService {
   // offline, like any write). The stock and sold counters go in a second one: if that fails, for
   // a product deleted meanwhile, the purchases still count. Resolves once the server has them.
   // A party guest (interfaces/party.ts) buys on their host's bill: a purchase on the host, with the
-  // party and the guest on it, and what the guest has bought counted on the party in the same
-  // batch, so the party always adds up to its purchases. It counts as the host's everywhere.
+  // party and the guest on it. It counts as the host's everywhere. What the guest has bought is
+  // counted on the party in a batch of its own, like the stock: a party deleted meanwhile must not
+  // take the sale (and the residents' purchases in it) down with it. A guest who buys again owes
+  // their host again, so the host's "Har betalt" tick goes.
   sell(product: Product, amount: number, buyers: User[], guests: {guest: GuestBuyer, host: User}[] = []): Promise<void> {
     this.usage.act(buyers.length + guests.length > 1 ? 'buy-group' : 'buy');
     if (guests.length) {
@@ -68,15 +70,20 @@ export class PurchaseService {
     const counts = new Map<string, Record<string, ReturnType<typeof increment>>>();
     for (const {guest, host} of guests) {
       batch.set(doc(this.purchases()), {...line(host), party: guest.partyId, partyTitle: guest.partyTitle, guest: guest.guestId});
-      counts.set(guest.partyId, {...counts.get(guest.partyId), ...this.count(guest.guestId, amount, product.price * amount)});
-    }
-    for (const [partyId, moves] of counts) {
-      batch.update(doc(kitchenCollection(this.auth.currentKitchenId, 'parties'), partyId), moves);
+      counts.set(guest.partyId, {...counts.get(guest.partyId), ...this.count(guest.guestId, amount, product.price * amount),
+        [`paid.${guest.guestId}`]: deleteField()});
     }
     for (const buyer of buyers) {
       batch.set(doc(this.purchases()), line(buyer));
     }
     const sale = batch.commit();
+    if (counts.size) {
+      const tally = writeBatch(db);
+      for (const [partyId, moves] of counts) {
+        tally.update(doc(kitchenCollection(this.auth.currentKitchenId, 'parties'), partyId), moves);
+      }
+      tally.commit().catch(() => undefined);
+    }
     this.moveCounters([{product, units: amount * (buyers.length + guests.length)}], -1).catch(() => undefined);
     // Live battles the kitchen is in: its own, separate write after the sale (docs/kollegiet.md, Battles).
     this.league.onSale(product, amount * (buyers.length + guests.length));
@@ -97,13 +104,12 @@ export class PurchaseService {
     this.usage.act('purchase-remove');
     const batch = writeBatch(db);
     this.takeBack(batch, purchase);
+    await batch.commit();
+    // Off the guest's count, if the party is still there (no read to find out: the write just fails).
     if (isGuestPurchase(purchase) && purchase.party && purchase.guest) {
       const party = doc(kitchenCollection(this.auth.currentKitchenId, 'parties'), purchase.party);
-      if (await getDoc(party).then(d => d.exists(), () => false)) {
-        batch.update(party, this.count(purchase.guest, -(Number(purchase.amount) || 0), -(Number(purchase.price) || 0)));
-      }
+      updateDoc(party, this.count(purchase.guest, -(Number(purchase.amount) || 0), -(Number(purchase.price) || 0))).catch(() => undefined);
     }
-    await batch.commit();
     this.league.onSale(product ?? {category: null}, -(Number(purchase.amount) || 0), millis(purchase.timestamp));
     this.house.onSale(product ?? {category: null}, -(Number(purchase.amount) || 0), [purchase.userId], millis(purchase.timestamp));
     if (product) {

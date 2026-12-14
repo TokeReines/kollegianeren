@@ -22,7 +22,6 @@ import {TranslatePipe} from '../../translate.pipe';
 import {Confirm} from '../confirm-dialog/confirm-dialog.component';
 import {ResidentAvatarComponent} from '../shared/resident-avatar.component';
 import {GuestDialogComponent, PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-dialogs';
-import {lockCodeOk} from '../toolbar/lock';
 
 // One party: its guests under their hosts, what each has bought on the host's bill, and who has
 // paid their host back. For the hosts, to get their money back: a message per guest, and the party
@@ -130,6 +129,8 @@ import {lockCodeOk} from '../toolbar/lock';
         <p class="hint stale"><mat-icon>schedule</mat-icon> {{ "PARTY_STALE" | translate }}</p>
       }
 
+      <!-- A screen locked to buying changes nothing here (the buy page does not open the panel then either). -->
+      @if (!locked) {
       <div class="footer">
         <!-- A guest added after the party is over would never stand on the buy page. -->
         @if (!ended) {
@@ -150,6 +151,7 @@ import {lockCodeOk} from '../toolbar/lock';
           }
         }
       </div>
+      }
     </mat-card>
   `,
   styles: `
@@ -218,9 +220,8 @@ export class PartyCardComponent {
     return this.i18n.t(key);
   }
 
-  // On a screen locked to buying, only with the lock's code (see lockCodeOk).
-  protected async addGuest() {
-    if (!(await lockCodeOk(this.dialog, this.auth))) {
+  protected addGuest() {
+    if (this.auth.locked()) {
       return;
     }
     this.dialog.open<GuestDialogComponent, Party, PartyGuest>(GuestDialogComponent, {width: '520px', maxWidth: '94vw', data: this.party()})

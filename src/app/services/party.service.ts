@@ -49,13 +49,13 @@ export class PartyService {
   // The guests the buy page shows.
   readonly guests = computed(() => liveGuests(this.parties(), this.now()));
 
-  // On from now (a little back, so the guests are there whatever a screen's clock says) until
-  // someone stops it, or autoEnd.
+  // On from now, by the server's clock (Stop sets the end by it too, and the end must come after the
+  // start), until someone stops it, or autoEnd.
   create(title: string, guests: PartyGuest[]) {
     this.usage.act('party');
     const now = Date.now();
     return addDoc(kitchenCollection(this.auth.currentKitchenId, 'parties'), {
-      title, from: Timestamp.fromMillis(now - 30e3), to: Timestamp.fromMillis(autoEnd(now)),
+      title, from: serverTimestamp(), to: Timestamp.fromMillis(autoEnd(now)),
       guests: Object.fromEntries(guests.map(g => [newGuestId(), g])), tally: {}, paid: {}, createdAt: serverTimestamp(),
     });
   }

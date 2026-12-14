@@ -1,12 +1,15 @@
 <div class="head">
   <h1>{{ "MENU_PRODUCTS" | translate }}</h1>
   @if (anyTracked() && !counting()) {
-    <button mat-stroked-button (click)="startCount()"><mat-icon>fact_check</mat-icon> {{ "PRODUCTS_COUNT" | translate }}</button>
+    <button mat-stroked-button (click)="startCount()" [disabled]="!synced()"><mat-icon>fact_check</mat-icon> {{ "PRODUCTS_COUNT" | translate }}</button>
   }
 </div>
 
 @if (counting()) {
   <p class="count-intro">{{ "PRODUCTS_COUNT_INTRO" | translate }}</p>
+  @if (!synced()) {
+    <div class="low-stock" role="status"><mat-icon>cloud_off</mat-icon> {{ "PRODUCTS_COUNT_OFFLINE" | translate }}</div>
+  }
 }
 
 @if (lowStock().length && !counting()) {
@@ -25,7 +28,7 @@
 }
 
 <div class="table-scroll">
-  <table mat-table [dataSource]="table" matSort matSortActive="name" matSortDirection="asc" class="products-table"
+  <table mat-table [dataSource]="table" [trackBy]="trackById" matSort matSortActive="name" matSortDirection="asc" class="products-table"
          [class.wide-table]="!counting()" [class.counting]="counting()">
     <ng-container matColumnDef="image" sticky>
       <th mat-header-cell *matHeaderCellDef>{{ "PRODUCTS_PRODUCT_PICTURE" | translate }}</th>
@@ -67,7 +70,10 @@
     <ng-container matColumnDef="stock">
       <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ "PRODUCTS_STOCK" | translate }}</th>
       <td mat-cell *matCellDef="let product">
-        @if (tracksStock(product)) {
+        @if (counting()) {
+          <!-- Plain while counting: changing the stock here meanwhile would be counted twice. -->
+          <span class="stock" [class.sold-out]="product.stock <= 0">{{ product.stock }}</span>
+        } @else if (tracksStock(product)) {
           <button mat-button class="cell-button stock" [class.low]="isLowStock(product)" [class.sold-out]="product.stock <= 0" (click)="showStock(product)"
                   [matTooltip]="'PRODUCTS_STOCK' | translate">{{ product.stock > 0 ? product.stock : ("PRODUCTS_SOLD_OUT" | translate) }}</button>
         } @else {
@@ -80,7 +86,7 @@
       <th mat-header-cell *matHeaderCellDef>{{ "PRODUCTS_COUNTED" | translate }}</th>
       <td mat-cell *matCellDef="let product">
         <span class="count">
-          <input type="number" inputmode="numeric" min="0" [value]="counts()[product.id]?.raw ?? ''"
+          <input type="number" inputmode="numeric" min="0" [value]="counts()[product.id]?.raw ?? ''" [disabled]="!synced() || saving()"
                  (input)="typeCount(product, $any($event.target).value)" [attr.aria-label]="('PRODUCTS_COUNTED' | translate) + ': ' + product.name">
           @if (countDelta(product); as d) {
             <span class="delta" [class.negative]="d < 0">{{ d > 0 ? '+' : '' }}{{ d }}</span>
@@ -125,8 +131,8 @@
         ({{ c.kr | number:'1.2-2' }} kr.)
       }
     </span>
-    <button mat-button (click)="cancelCount()">{{ "CANCEL" | translate }}</button>
-    <button mat-flat-button (click)="saveCount()" [disabled]="!c.rows.length">{{ "PRODUCTS_COUNT_SAVE" | translate }}</button>
+    <button mat-button (click)="cancelCount()" [disabled]="saving()">{{ "CANCEL" | translate }}</button>
+    <button mat-flat-button (click)="saveCount()" [disabled]="!c.rows.length || !synced() || saving()">{{ "PRODUCTS_COUNT_SAVE" | translate }}</button>
   </div>
 } @else {
   <button mat-fab class="bottom-right" (click)="edit()" [attr.aria-label]="'PRODUCTS_NEW' | translate" [matTooltip]="'PRODUCTS_NEW' | translate">

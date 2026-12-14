@@ -404,7 +404,7 @@ test('house battles: tablets start, sign up and score while it is on; nothing el
   await assertSucceeds(deleteDoc(later));
 });
 // Parties with guests (PartyService, PurchaseService.sell): any login makes one, sells to its guests on their host's bill, ticks who has paid and deletes it.
-test('parties: tablets make one, add guests, sell to them on the host with the count in the same batch, tick paid and delete it; purchases stay', async () => {
+test('parties: tablets make one, add guests, sell to them on the host with the count beside it, tick paid and delete it; purchases stay', async () => {
   const now = Date.now();
   const fields = (extra = {}) => ({ title: 'Nytårsfest', from: Timestamp.fromMillis(now - 60e3), to: Timestamp.fromMillis(now + 6 * 3600e3),
     guests: {}, tally: {}, paid: {}, createdAt: serverTimestamp(), ...extra });
@@ -420,6 +420,8 @@ test('parties: tablets make one, add guests, sell to them on the host with the c
   await assertFails(addDoc(col(tab), fields({ createdAt: Timestamp.fromMillis(now - 5000) })));
   await assertFails(addDoc(col(tab), fields({ extra: 1 })));
   await assertFails(addDoc(col(asKitchen(B)), fields()));
+  // Started by the server's clock, as the app does.
+  await assertSucceeds(addDoc(col(tab), fields({ from: serverTimestamp() })));
   const party = db => doc(db, 'kitchens', A, 'parties', ref.id);
   // A guest more, a longer night, and a sale on the host: the purchase and the guest's count together.
   await assertSucceeds(updateDoc(party(tab), { 'guests.g2abc234': { name: 'Sofie', hostId: 'u1' } }));
@@ -429,8 +431,9 @@ test('parties: tablets make one, add guests, sell to them on the host with the c
   const purchase = (db, id) => doc(db, 'kitchens', A, 'purchases', id);
   const sell = writeBatch(tab);
   sell.set(purchase(tab, 'g-sale'), sale());
-  sell.update(party(tab), { 'tally.g1abc234.units': increment(2), 'tally.g1abc234.kr': increment(10) });
   await assertSucceeds(sell.commit());
+  // The guest's count in a batch of its own, and the host's tick goes (bought again, owes again).
+  await assertSucceeds(updateDoc(party(tab), { 'tally.g1abc234.units': increment(2), 'tally.g1abc234.kr': increment(10), 'paid.g1abc234': deleteField() }));
   // The party, its title and the guest go together, or none of them.
   const { guest, ...noGuest } = sale();
   await assertFails(setDoc(purchase(tab, 'bad1'), noGuest));
@@ -443,15 +446,19 @@ test('parties: tablets make one, add guests, sell to them on the host with the c
   // Taken back within the minute, with its note (the party and the guest on it) and the count down again.
   await assertSucceeds(setDoc(purchase(tab, 'g-sale2'), sale()));
   const note = { userId: 'u1', productName: 'Beer', amount: 2, price: 10, timestamp: Timestamp.now(), removedAt: serverTimestamp() };
-  const back = (n) => {
+  const back = (n, id = 'g-sale2') => {
     const b = writeBatch(tab);
-    b.delete(purchase(tab, 'g-sale2'));
-    b.set(doc(tab, 'kitchens', A, 'removed', 'g-sale2'), n);
+    b.delete(purchase(tab, id));
+    b.set(doc(tab, 'kitchens', A, 'removed', id), n);
     b.update(party(tab), { 'tally.g1abc234.units': increment(-2), 'tally.g1abc234.kr': increment(-10) });
     return b.commit();
   };
   await assertFails(back({ ...note, party: 'other', guest: 'g1abc234' }));
+  await assertFails(back({ ...note, party: ref.id }));
   await assertSucceeds(back({ ...note, party: ref.id, guest: 'g1abc234' }));
+  // An app from before parties writes the note without them, and may still take it back.
+  await assertSucceeds(setDoc(purchase(tab, 'g-sale3'), sale()));
+  await assertSucceeds(back(note, 'g-sale3'));
   // Any login ticks who has paid their host back, and takes it back.
   await assertSucceeds(updateDoc(party(tab), { 'paid.g1abc234': serverTimestamp() }));
   await assertSucceeds(updateDoc(party(tab), { 'paid.g1abc234': deleteField() }));

@@ -30,6 +30,17 @@ export function watch<T>(q: Query): Observable<T[]> {
   ));
 }
 
+// Whether a live query's results are the server's, not only the local copy kept offline. The same
+// query as an open watch() shares its listen, so this costs no reads (read-meter.ts).
+export function watchSynced(q: Query): Observable<boolean> {
+  return new Observable<boolean>(subscriber => onSnapshot(
+    q,
+    {includeMetadataChanges: true},
+    snap => subscriber.next(!snap.metadata.fromCache),
+    err => subscriber.error(err),
+  ));
+}
+
 // One live document, or null while it does not exist.
 export function watchDoc<T>(ref: DocumentReference): Observable<T | null> {
   return new Observable<T | null>(subscriber => onSnapshot(

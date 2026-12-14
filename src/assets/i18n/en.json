@@ -1047,7 +1047,6 @@
   "LOCK_FORGOT_TEXT": "Log out, and log in again with the kitchen's email and password. That removes the lock.",
   "LOCK_TABLET_TIP": "Does the screen stay in the kitchen? Better give it a tablet login under Access. It never sees the accounts or changes products and residents, lock or no lock.",
   "LOCK_TABLET_TIP_LINK": "Go to Access",
-  "LOCK_CHECK_TEXT": "The screen is locked. Type the lock's code to add a guest.",
   "PARTY_MESSAGE": "Hi {name}. Thanks for {party}. You bought {units} pcs. for {kr} kr. on my bill. Please send me the amount on MobilePay. Thanks!",
   "PARTY_COPY_SUMMARY": "Copy summary",
   "PARTY_COPY_HOST": "Copy a summary of the host's guests",
@@ -1087,9 +1086,12 @@
   "PRODUCTS_COUNT_DISCARD": "Discard the count?",
   "PRODUCTS_COUNT_DISCARD_OK": "Discard",
   "STATS_SHRINK": "Shrinkage",
-  "STATS_SHRINK_INTRO": "What stock counts found missing, at cost price.",
+  "STATS_SHRINK_INTRO": "The difference when the stock was counted: minus is what was missing, plus what was extra. At cost price, or the sale price where a product has none.",
   "STATS_SHRINK_TOTAL": "The last 6 months:",
   "STATS_SHRINK_PRODUCTS": "Products with the most shrinkage",
   "STATS_MONTH": "Month",
-  "PRODUCTS_COUNT_PRODUCT": "product counted"
+  "PRODUCTS_COUNT_PRODUCT": "product counted",
+  "PRODUCTS_COUNT_OFFLINE": "Waiting for a connection. The stock you count against must be the current one.",
+  "USAGE_DO_LOCK": "Screen locked to buying",
+  "USAGE_DO_UNLOCK": "Screen unlocked"
 }

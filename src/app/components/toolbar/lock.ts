@@ -2,8 +2,7 @@ import {Component, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
 import {MatButtonModule} from '@angular/material/button';
-import {MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
-import {firstValueFrom} from 'rxjs';
+import {MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
@@ -71,6 +70,7 @@ export class LockDialogComponent {
   private readonly router = inject(Router);
   private readonly usage = inject(UsageService);
   private readonly ref = inject(MatDialogRef<LockDialogComponent>);
+  private readonly dialog = inject(MatDialog);
   protected readonly code = signal('');
   protected readonly again = signal('');
 
@@ -90,25 +90,12 @@ export class LockDialogComponent {
     await this.auth.lock(this.code());
     this.usage.act('lock');
     this.ref.close(true);
+    // Locked from inside something, like the parties panel: that closes too, or it stays open on the locked screen.
+    this.dialog.closeAll();
     if (this.router.url !== '/') {
       void this.router.navigateByUrl('/');
     }
   }
-}
-
-// On a locked screen, asks for the lock's code before something the guests should not do on their
-// own, like adding a guest (who could then drink on a host's bill). Unlocked: just yes.
-export async function lockCodeOk(dialog: MatDialog, auth: AuthService): Promise<boolean> {
-  if (!auth.locked()) {
-    return true;
-  }
-  const ref = dialog.open<UnlockDialogComponent, UnlockData, boolean>(UnlockDialogComponent, {width: '400px', maxWidth: '94vw', data: {check: true}});
-  return !!(await firstValueFrom(ref.afterClosed()));
-}
-
-interface UnlockData {
-  // Only check the code, and leave the screen locked.
-  check?: boolean;
 }
 
 // Asks for the lock's code to open the screen. A forgotten code: log out, and in again with the
@@ -118,31 +105,31 @@ interface UnlockData {
   imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatIconModule, MatInputModule, TranslatePipe],
   template: `
     <form (ngSubmit)="unlock()">
-      <h2 mat-dialog-title>{{ (check ? "LOCK_CODE" : "LOCK_OPEN_TITLE") | translate }}</h2>
+      <!-- Material 3's dialog with an icon: the icon and the title centred above the text. -->
+      <mat-icon class="hero" aria-hidden="true">lock</mat-icon>
+      <h2 mat-dialog-title>{{ "LOCK_OPEN_TITLE" | translate }}</h2>
       <mat-dialog-content>
-        <p class="hint">{{ (check ? "LOCK_CHECK_TEXT" : "LOCK_OPEN_TEXT") | translate }}</p>
-        <mat-form-field class="full code">
+        <p class="hint">{{ "LOCK_OPEN_TEXT" | translate }}</p>
+        <mat-form-field class="full code" subscriptSizing="dynamic">
           <mat-label>{{ "LOCK_CODE" | translate }}</mat-label>
           <input matInput name="code" inputmode="numeric" autocomplete="off" maxlength="8" [(ngModel)]="code" cdkFocusInitial>
         </mat-form-field>
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-        @if (!check) {
-          <button mat-button type="button" class="forgot" (click)="forgot()">{{ "LOCK_FORGOT" | translate }}</button>
-        }
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
+      <mat-dialog-actions>
+        <button mat-button type="button" class="forgot" (click)="forgot()">{{ "LOCK_FORGOT" | translate }}</button>
         <button mat-button type="button" mat-dialog-close>{{ "CANCEL" | translate }}</button>
-        <button mat-flat-button type="submit" [disabled]="busy() || !code()">
-          @if (check) { {{ "OK" | translate }} } @else { <mat-icon>lock_open</mat-icon> {{ "LOCK_OPEN" | translate }} }
-        </button>
+        <button mat-flat-button type="submit" [disabled]="busy() || !code()">{{ "LOCK_OPEN" | translate }}</button>
       </mat-dialog-actions>
     </form>
   `,
   styles: `
+    .hero { display: block; margin: 24px auto 0; color: var(--mat-sys-secondary); }
+    h2 { text-align: center; padding-top: 8px; }
     .hint { color: var(--mat-sys-on-surface-variant); margin-top: 0; }
     .full { width: 100%; }
-    .error { color: var(--mat-sys-error); margin: 0 0 8px; }
-    .forgot { margin-left: -12px; }
+    .error { color: var(--mat-sys-error); margin: 8px 0 0; font: var(--mat-sys-body-small); }
+    .forgot { margin-right: auto; }
     ${CODE_STYLE}
   `,
 })
@@ -153,7 +140,6 @@ export class UnlockDialogComponent {
   private readonly confirm = inject(Confirm);
   private readonly i18n = inject(TranslateService);
   private readonly ref = inject(MatDialogRef<UnlockDialogComponent>);
-  protected readonly check = !!inject<UnlockData | null>(MAT_DIALOG_DATA, {optional: true})?.check;
   protected readonly code = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
@@ -165,12 +151,10 @@ export class UnlockDialogComponent {
       return;
     }
     this.busy.set(true);
-    const ok = await this.auth.unlock(this.code(), !this.check);
+    const ok = await this.auth.unlock(this.code());
     this.busy.set(false);
     if (ok) {
-      if (!this.check) {
-        this.usage.act('unlock');
-      }
+      this.usage.act('unlock');
       this.ref.close(true);
       return;
     }

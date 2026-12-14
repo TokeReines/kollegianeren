@@ -45,13 +45,13 @@ import {Confirm} from '../confirm-dialog/confirm-dialog.component';
         <div class="row">
           <mat-form-field>
             <mat-label>{{ "PRODUCTS_STOCK_NOW" | translate }}</mat-label>
-            <input matInput type="number" inputmode="numeric" min="0"
+            <input matInput type="number" inputmode="numeric" min="0" [disabled]="!synced()"
                    [ngModel]="fixValue()" (ngModelChange)="typeFix($event)" (keydown.enter)="fix()">
             @if (fixDelta(); as d) {
               <mat-hint>{{ "PRODUCTS_SHRINK" | translate }}: {{ d > 0 ? '+' : '' }}{{ d }} {{ "PIECES" | translate }}</mat-hint>
             }
           </mat-form-field>
-          <button mat-stroked-button type="button" (click)="fix()" [disabled]="!whole(fixValue()) || !fixDelta()">{{ "PRODUCTS_STOCK_FIX" | translate }}</button>
+          <button mat-stroked-button type="button" (click)="fix()" [disabled]="!whole(fixValue()) || !fixDelta() || !synced()">{{ "PRODUCTS_STOCK_FIX" | translate }}</button>
         </div>
         <p class="rule">{{ "PRODUCTS_STOCK_RULE" | translate }} {{ "PRODUCTS_STOCK_FIX_RULE" | translate }}</p>
       }
@@ -85,6 +85,8 @@ export class ProductStockDialogComponent {
   // The product as it is now, so the number follows sales and the buttons here.
   private readonly products = toSignal(this.productService.list(), {initialValue: []});
   private readonly live = computed(() => this.products().find(p => p.id === this.product.id) ?? this.product);
+  // "På lager nu" is measured against the stock shown, so it waits for the server's (not an old local copy).
+  protected readonly synced = toSignal(this.productService.synced(), {initialValue: false});
   protected readonly stock = computed(() => {
     const p = this.live();
     return tracksStock(p) ? p.stock : null;
@@ -133,7 +135,7 @@ export class ProductStockDialogComponent {
 
   protected fix() {
     const n = this.fixInput(), seen = this.fixSeen();
-    if (this.whole(n) && seen !== null) {
+    if (this.whole(n) && seen !== null && this.synced()) {
       this.productService.count([{product: this.product, seen, counted: Number(n)}]).catch(this.notify.error);
       this.fixInput.set(undefined);
       this.fixSeen.set(null);

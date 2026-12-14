@@ -3,6 +3,7 @@ import {doc, query, where} from 'firebase/firestore';
 import {getDoc, getDocs} from '../../read-meter';
 import {firstValueFrom} from 'rxjs';
 import {Meal} from '../../interfaces/meal';
+import {Product} from '../../interfaces/product';
 import {Purchase} from '../../interfaces/purchase';
 import {AuthService} from '../../services/auth.service';
 import {kitchenCollection} from '../../services/kitchen-data';
@@ -20,6 +21,11 @@ export class StatsService {
   private readonly auth = inject(AuthService);
   private readonly cache = new Map<string, {at: number, stats: Promise<Stats>}>();
   private readonly foodCache = new Map<string, {at: number, stats: Promise<FoodStats>}>();
+
+  // Read again next time: a count just saved has svind to show (Stats.catalogue).
+  forget() {
+    this.cache.clear();
+  }
 
   load(days: number): Promise<Stats> {
     return this.cached(this.cache, days, () => this.read(days));
@@ -58,12 +64,14 @@ export class StatsService {
       getDocs(kitchenCollection(kid, 'products')),
     ]);
     const cost = new Map(products.docs.filter(d => d.get('retailPrice') != null).map(d => [d.id, Number(d.get('retailPrice'))]));
+    // Svind comes from the same products, so it costs no reads of its own.
+    const catalogue = products.docs.map(d => ({id: d.id, ...d.data()}) as Product);
     if (summary && summary.since <= dayName(from)) {
       const since = summary.through.toMillis() > from.getTime() ? where('timestamp', '>', summary.through) : where('timestamp', '>=', from);
       const after = await getDocs(query(purchases, since));
-      return computeStatsFrom(summary, after.docs.map(d => d.data() as Purchase), from, days, cost);
+      return {...computeStatsFrom(summary, after.docs.map(d => d.data() as Purchase), from, days, cost), catalogue};
     }
     const all = await getDocs(query(purchases, where('timestamp', '>=', from)));
-    return computeStats(all.docs.map(d => d.data() as Purchase), from, days, cost);
+    return {...computeStats(all.docs.map(d => d.data() as Purchase), from, days, cost), catalogue};
   }
 }

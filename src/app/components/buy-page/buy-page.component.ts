@@ -9,7 +9,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {Product, fitsStock, isLowStock, stockLeft} from '../../interfaces/product';
-import {GuestBuyer, Party, PartyGuest, guestKey} from '../../interfaces/party';
+import {GuestBuyer, PARTY_GUESTS_MAX, Party, PartyGuest, guestKey} from '../../interfaces/party';
 import {User, byRoom} from '../../interfaces/user';
 import {ProductService} from '../../services/product.service';
 import {PurchaseService} from '../../services/purchase.service';
@@ -32,7 +32,6 @@ import {HouseBattleService} from '../../services/house-battle.service';
 import {PartyService} from '../../services/party.service';
 import {KitchenChipComponent} from '../kollegiet/kitchen-chip.component';
 import {WhoIsComingComponent} from '../kollegiet/who-is-coming.component';
-import {lockCodeOk} from '../toolbar/lock';
 
 // Someone chosen to buy: a resident, or a guest at a party that is on.
 interface Buyer {
@@ -117,6 +116,8 @@ export class BuyPageComponent {
   // The events listener is already open for the strip and the bell.
   private readonly kollegiet = inject(KollegietService);
   private readonly auth = inject(AuthService);
+  // Locked to buying ("Lås til køb"): buying, and taking back the last minute's purchases, is all.
+  protected readonly locked = this.auth.locked;
   private readonly allEvents = toSignal(this.kollegiet.noticeEvents$, {initialValue: []});
   protected readonly me = computed(() => this.auth.membership()?.kitchenId ?? '');
   // The time itself too, not only the app's minute clock: an ended call goes at once.
@@ -264,20 +265,26 @@ export class BuyPageComponent {
   // The kitchen's own battles: start one, sign up, the big screen. Loaded when first opened, so
   // the buy page stays light.
   protected async openBattles() {
+    if (this.locked()) {
+      return;
+    }
     const {HouseBattlesPanelComponent} = await import('../house-battle/house-battles-panel.component');
     this.dialog.open(HouseBattlesPanelComponent, {width: '560px', maxWidth: '96vw', autoFocus: 'dialog'});
   }
 
   // The kitchen's parties with guests: make one, add guests, see who owes their host afterwards.
   protected async openParties() {
+    if (this.locked()) {
+      return;
+    }
     const {PartyPanelComponent} = await import('../party/party-panel.component');
     this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});
   }
 
-  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name. On a screen
-  // locked to buying, only with the lock's code: a made-up guest would drink on a host's bill.
+  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name. Not on a
+  // screen locked to buying: a made-up guest would drink on a host's bill.
   protected async addGuest(party: Party) {
-    if (!(await lockCodeOk(this.dialog, this.auth))) {
+    if (Object.keys(party.guests ?? {}).length >= PARTY_GUESTS_MAX || this.locked()) {
       return;
     }
     const {GuestDialogComponent} = await import('../party/party-dialogs');

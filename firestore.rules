@@ -713,8 +713,10 @@ service cloud.firestore {
           && request.resource.data.productName == get(purchase()).data.get('productName', null)
           && request.resource.data.amount == get(purchase()).data.amount
           && request.resource.data.price == get(purchase()).data.get('price', null)
-          && request.resource.data.get('party', null) == get(purchase()).data.get('party', null)
-          && request.resource.data.get('guest', null) == get(purchase()).data.get('guest', null)
+          // An app from before parties leaves them out; it can still take a guest's purchase back.
+          && ((!('party' in request.resource.data) && !('guest' in request.resource.data))
+            || (request.resource.data.get('party', null) == get(purchase()).data.get('party', null)
+              && request.resource.data.get('guest', null) == get(purchase()).data.get('guest', null)))
           && request.resource.data.timestamp is timestamp
           && (request.resource.data.timestamp == get(purchase()).data.timestamp
             || get(purchase()).data.timestamp > request.time - duration.value(10, 'm'));
