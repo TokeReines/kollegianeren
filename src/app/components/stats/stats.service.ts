@@ -22,6 +22,11 @@ export class StatsService {
   private readonly cache = new Map<string, {at: number, stats: Promise<Stats>}>();
   private readonly foodCache = new Map<string, {at: number, stats: Promise<FoodStats>}>();
 
+  // Read again next time: a count just saved has svind to show (Stats.catalogue).
+  forget() {
+    this.cache.clear();
+  }
+
   load(days: number): Promise<Stats> {
     return this.cached(this.cache, days, () => this.read(days));
   }

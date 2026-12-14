@@ -11,6 +11,7 @@ import {DecimalPipe} from '@angular/common';
 import {EditableProduct, NewProduct, Product, isLowStock, lacksBeer, margin, shrinkCount, tracksStock} from '../../interfaces/product';
 import {ProductService} from '../../services/product.service';
 import {AuthService} from '../../services/auth.service';
+import {StatsService} from '../stats/stats.service';
 import {Notify} from '../../services/notify.service';
 import {TranslateService} from '../../services/translate.service';
 import {TranslatePipe} from '../../translate.pipe';
@@ -36,6 +37,7 @@ export class ProductsComponent {
   private readonly i18n = inject(TranslateService);
   private readonly confirm = inject(Confirm);
   private readonly auth = inject(AuthService);
+  private readonly stats = inject(StatsService);
 
   private readonly products = toSignal(this.productService.list(), {initialValue: []});
   // The stock on screen is the server's: until then a count could be measured against an old copy.
@@ -134,6 +136,7 @@ export class ProductsComponent {
     this.saving.set(true);
     try {
       await this.productService.count(rows.map(r => ({product: r.product, seen: r.seen, counted: r.counted})));
+      this.stats.forget();
       this.notify.info(units
         ? `${this.i18n.t('PRODUCTS_COUNT_SAVED')} ${this.i18n.t('PRODUCTS_SHRINK')}: ${units > 0 ? '+' : ''}${units} ${this.i18n.t('PIECES')} (${formatKr(kr, 2)})`
         : this.i18n.t('PRODUCTS_COUNT_SAVED'));
