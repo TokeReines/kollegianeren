@@ -11,7 +11,7 @@ import {MatInputModule} from '@angular/material/input';
 import {MatMenuModule} from '@angular/material/menu';
 import {MatSelectModule} from '@angular/material/select';
 import {
-  Battle, KEvent, Kudos, NOTES_PER_KITCHEN, POST_MAX, Poll, Post, PostThread, Rsvp, isLiveNow, threads,
+  Battle, KEvent, Kudos, NOTES_PER_KITCHEN, NOTE_WARN_DAYS, POST_MAX, Poll, Post, PostThread, Rsvp, canRenew, isLiveNow, noteEndsAt, noteUp, threads,
 } from '../../interfaces/kollegiet';
 import {EventFields, HideableCollection, KollegietService} from '../../services/kollegiet.service';
 import {AuthService} from '../../services/auth.service';
@@ -49,6 +49,11 @@ interface Note {
   size: 'small' | 'tall' | 'big';
   // The newest replies, shown on the post-it, oldest first.
   latest: Post[];
+  // When it leaves the board, and whether its kitchen is told so on the post-it (soon, and its own)
+  // and may keep it up longer.
+  endsAt: number;
+  warn: boolean;
+  renew: boolean;
 }
 const BIG_REPLIES = 5;
 const BIG_KITCHENS = 4;
@@ -136,8 +141,14 @@ export class BoardComponent {
 
   // When this kitchen last looked, before this visit: what counts as new on a post-it.
   private readonly seenBefore = this.kollegiet.seenBefore;
-  protected readonly notes = computed<Note[]>(() => threads(this.posts().filter(p => p.kitchenId !== SYSTEM))
+  // The notes still up: one leaves NOTE_DAYS after the last word in it, unless its kitchen kept it up.
+  protected readonly notes = computed<Note[]>(() => {
+    const now = this.now();
+    return threads(this.posts().filter(p => p.kitchenId !== SYSTEM))
+    .filter(thread => noteUp(thread, now))
     .map(thread => {
+      const mine = thread.post.kitchenId === this.me();
+      const endsAt = noteEndsAt(thread);
       const all = [thread.post, ...thread.replies];
       // Who is talking, the newest first, besides the one who wrote it.
       const kitchens = [...new Set([...thread.replies].reverse().map(r => r.kitchenId))].filter(k => k !== thread.post.kitchenId);
@@ -150,9 +161,14 @@ export class BoardComponent {
         kitchens,
         size,
         latest: thread.replies.slice(size === 'big' ? -4 : -2),
+        endsAt,
+        warn: mine && endsAt - now <= NOTE_WARN_DAYS * 864e5,
+        renew: mine && canRenew(thread, now),
       };
     })
-    .sort((a, b) => b.at - a.at));
+    .sort((a, b) => b.at - a.at);
+  });
+  protected readonly openNoteInfo = computed(() => this.notes().find(n => n.thread.post.id === this.openId()) ?? null);
   // The kitchen's own notes, most recently active first.
   protected readonly myNotes = computed(() => this.notes().filter(n => n.thread.post.kitchenId === this.me()));
   protected readonly notesPerKitchen = NOTES_PER_KITCHEN;
@@ -211,6 +227,12 @@ export class BoardComponent {
       return;
     }
     this.composeRef = this.dialog.open(this.composeTpl(), {width: '520px', maxWidth: '94vw'});
+  }
+
+  // "Forlæng": a month more on the board, like a library loan.
+  protected renew(id: string, event?: Event) {
+    event?.stopPropagation();
+    this.kollegiet.renew(id).catch(this.notify.error);
   }
 
   protected writeOn(id: string) {

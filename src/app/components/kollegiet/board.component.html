@@ -177,6 +177,14 @@
           <b>💬 {{ t.replies.length }} {{ (t.replies.length === 1 ? "KOL_REPLY_ONE" : "KOL_REPLIES") | translate }}</b>
         </footer>
       }
+      @if (n.warn) {
+        <!-- The kitchen's own note, about to leave the board: when, and a month more. -->
+        <div class="ends">
+          <mat-icon>hourglass_bottom</mat-icon>
+          <span>{{ "KOL_NOTE_UNTIL" | translate }} {{ n.endsAt | date:'d/M' }}</span>
+          <button mat-button type="button" (click)="renew(t.post.id, $event)" (keydown.enter)="$event.stopPropagation()">{{ "KOL_RENEW" | translate }}</button>
+        </div>
+      }
     </article>
   }
   @if (!notes().length) {
@@ -219,7 +227,7 @@
       <article class="mine" [attr.data-kitchen-colour]="colour(me())">
         <p class="text">{{ n.thread.post.text }}</p>
         <div class="row">
-          <span class="when">{{ n.thread.post.createdAt.toDate() | date:'d/M' }}@if (n.thread.replies.length) { · 💬 {{ n.thread.replies.length }} {{ (n.thread.replies.length === 1 ? "KOL_REPLY_ONE" : "KOL_REPLIES") | translate }} }</span>
+          <span class="when">{{ n.thread.post.createdAt.toDate() | date:'d/M' }}@if (n.thread.replies.length) { · 💬 {{ n.thread.replies.length }} {{ (n.thread.replies.length === 1 ? "KOL_REPLY_ONE" : "KOL_REPLIES") | translate }} } · {{ "KOL_NOTE_UNTIL" | translate }} {{ n.endsAt | date:'d/M' }}</span>
           <span class="fill-space"></span>
           <button mat-button type="button" (click)="writeOn(n.thread.post.id)"><mat-icon>edit_note</mat-icon> {{ "KOL_WRITE_ON" | translate }}</button>
           @if (canManage()) {
@@ -248,6 +256,18 @@
           <ng-container *ngTemplateOutlet="menu; context: {collection: 'posts', item: t.post, author: t.post.kitchenId}" />
         </header>
         <p class="text big-text">{{ t.post.text }}</p>
+        @if (openNoteInfo(); as info) {
+          @if (t.post.kitchenId === me()) {
+            <!-- On the board until then: NOTE_DAYS after the last word, or longer if kept up. -->
+            <p class="ends-line">
+              <mat-icon>schedule</mat-icon>
+              <span>{{ "KOL_NOTE_UNTIL" | translate }} {{ info.endsAt | date:'d/M' }}</span>
+              @if (info.renew) {
+                <button mat-button type="button" (click)="renew(t.post.id)">{{ "KOL_RENEW" | translate }}</button>
+              }
+            </p>
+          }
+        }
       </article>
       @for (r of t.replies; track r.id) {
         <div class="reply">

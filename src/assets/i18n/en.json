@@ -984,6 +984,8 @@
   "ACCESS_REVOKE_TITLE": "Withdraw the invite?",
   "ACCESS_REVOKE_TEXT": "The code {code} stops working.",
   "FOOD_EXPENSE_REMOVE": "Delete the expense?",
+  "KOL_NOTE_UNTIL": "Up until",
+  "KOL_RENEW": "Renew",
   "PARTY_BUTTON": "Party",
   "PARTY_TITLE": "Parties with guests",
   "PARTY_GUESTS": "Guests",

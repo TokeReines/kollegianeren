@@ -369,7 +369,15 @@ service cloud.firestore {
           || exists(/databases/$(database)/documents/posts/$(request.resource.data.parentId)))
         && request.resource.data.createdAt == request.time
         && postRateOk(myKitchen(), id);
-      allow update: if false;
+      // "Forlæng": the note's own kitchen keeps it up longer (NOTE_RENEW_DAYS), like a library loan.
+      // Only keepUntil, only on a note (not a reply), and at most 31 days ahead.
+      allow update: if kitchenLogin()
+        && resource.data.kitchenId == myKitchen()
+        && resource.data.parentId == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['keepUntil'])
+        && request.resource.data.keepUntil is timestamp
+        && request.resource.data.keepUntil > request.time
+        && request.resource.data.keepUntil <= request.time + duration.value(31, 'd');
       allow delete: if ownRecent(resource.data.kitchenId) || moderates(resource.data.kitchenId);
     }
 
