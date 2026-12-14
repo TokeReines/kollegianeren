@@ -104,8 +104,10 @@ becomes a small notification centre with one source list, shown in this order:
 5. an event for everyone, starting within 3 days;
 6. new posts on the board: only a badge on the Kollegiet menu item, not the strip.
 
-The strip shows the top item and opens it; the bell opens a list of all of them, each one
-clickable. Unseen means newer than `seen/{kid}.kollegietAt`, worked out from listeners Kollegiet
+The bell opens a list of all of them, each one clickable. The strip under the top bar is only for
+what cannot wait: a message from the maker, and a call from another kitchen to come over now (on
+pages other than the buy page, which has its own bar for it). Everything else is under the bell
+only: a strip that looked the same for a message, a post and a high-five said nothing. Unseen means newer than `seen/{kid}.kollegietAt`, worked out from listeners Kollegiet
 keeps anyway, so no extra queries. Opening Kollegiet updates `kollegietAt`, opening Aktuelt
 `aktueltAt` (one more small listener: the newest 10 posts on Aktuelt). A tablet would otherwise
 show the strip all evening, so it may also be dismissed. Dismissing it updates the same field.
@@ -140,8 +142,8 @@ show the strip all evening, so it may also be dismissed. Dismissing it updates t
     Phones: two papers a row.
   - **Battles:** live battles with their scoreboard and a button to join. Below that, past
     battles, then a "Udfordr" button.
-- **Live ticker.** While the kitchen is in a live battle, a slim bar on the buy page shows the
-  standings and pops when someone moves ("Gl4 +6 🍺"). A sale on your own tablet bumps your number
+- **Live ticker.** While the kitchen is in a live battle, a chip in the buy page's "Lige nu" row
+  shows the top three and pops when someone moves. A sale on your own tablet bumps your number
   right away.
 - **Scoreboard screen.** `/kollegiet/battle/{id}` full screen for a TV or projector at a party:
   big counters per kitchen, the burst of the last 20 minutes ("+20 på 20 min"), the lead
@@ -266,9 +268,9 @@ Ny2, who saw no shrinkage at all while a battle was on. Never seen by other kitc
   kitchen's logins to move `scores` between `from` and `to`, and nothing else; trusted like the
   `sold` counter. No job checks the result.
 - **Screens.** All on the buy page, where the sales that count are made, and not under Kollegiet,
-  which is for what happens between the kitchens: the "Battle" button by "Seneste køb" opens the
-  kitchen's battles (`HouseBattlesPanelComponent`: start, sign up, call off), a strip shows the
-  standing while one is on (a tap opens the same panel), and the big screen is `/battle/:id`.
+  which is for what happens between the kitchens: the "Battle" button in the top bar opens the
+  kitchen's battles (`HouseBattlesPanelComponent`: start, sign up, call off), a chip in "Lige nu"
+  shows the top three while one is on (a tap opens the same panel), and the big screen is `/battle/:id`.
 - **Privacy.** Statistik still has no ranking of what residents drink. This one exists only while
   a kitchen has started it, shows only who is in it, and is gone a week after it ends. The privacy
   page says so.

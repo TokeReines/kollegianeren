@@ -1093,5 +1093,6 @@
   "PRODUCTS_COUNT_PRODUCT": "product counted",
   "PRODUCTS_COUNT_OFFLINE": "Waiting for a connection. The stock you count against must be the current one.",
   "USAGE_DO_LOCK": "Screen locked to buying",
-  "USAGE_DO_UNLOCK": "Screen unlocked"
+  "USAGE_DO_UNLOCK": "Screen unlocked",
+  "BUY_NOW": "Right now"
 }
