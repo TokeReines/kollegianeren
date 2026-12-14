@@ -2,6 +2,9 @@
 // kitchens/{kid}/summaries/accounts-YYYY-MM, holding per Danish day, per resident, per product
 // name: [units, kroner (unrounded), purchases], with the resident's name and room as on their first purchase
 // that day. The app adds up the days of any period and reads only the purchases after `through`.
+// Party guests' purchases on the resident's bill are in those totals, and also, per party and guest,
+// in `f` ({"party|guest": {t: title, p: {name: [units, kroner, purchases]}}}), so Regnskab can tell
+// which of it was guests, and at which party. An app from before `f` just sees the totals.
 // Local files only, no reads.
 
 // Firestore keeps timestamps to the microsecond; `through` must too, or the app's "after through"
@@ -35,6 +38,14 @@ function summariseAccounts(purchases, { removed, since, today, local }) {
     row[0] += Number(d.amount) || 0;
     row[1] += Number(d.price) || 0;
     row[2]++;
+    if (d.party && d.guest) {
+      const f = u.f || (u.f = {});
+      const party = f[`${d.party}|${d.guest}`] || (f[`${d.party}|${d.guest}`] = { t: d.partyTitle ?? '', p: {} });
+      const line = party.p[d.productName] || (party.p[d.productName] = [0, 0, 0]);
+      line[0] += Number(d.amount) || 0;
+      line[1] += Number(d.price) || 0;
+      line[2]++;
+    }
   }
   // Kroner are not rounded here: some prices are not whole øre (a crate's price over its bottles),
   // and Regnskab rounds only the period's sums, so rounding each day could be off by an øre or two.

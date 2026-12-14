@@ -713,3 +713,40 @@ $enter: cubic-bezier(0.05, 0.7, 0.1, 1);
     animation: none;
   }
 }
+
+// The kitchen's own note, about to leave the board, with "Forlæng".
+.note .ends {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  font: var(--mat-sys-label-medium);
+  opacity: .85;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+  }
+
+  button {
+    margin-left: auto;
+    color: inherit;
+    font-weight: 600;
+  }
+}
+
+.ends-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}

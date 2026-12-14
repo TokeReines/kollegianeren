@@ -211,6 +211,49 @@
         <span>{{ "STATS_MORE" | translate }}</span>
       </div>
     }
+
+    @if (hasShrink()) {
+      <h2>{{ "STATS_SHRINK" | translate }}</h2>
+      <p class="muted shrink-intro">
+        {{ "STATS_SHRINK_INTRO" | translate }}
+        {{ "STATS_SHRINK_TOTAL" | translate }} <b>{{ shrinkTotal().units > 0 ? '+' : '' }}{{ shrinkTotal().units }} {{ "PIECES" | translate }}</b>,
+        <b>{{ shrinkTotal().kr | number:'1.0-0' }} kr.</b>
+      </p>
+      @if (showTable()) {
+        <table class="data">
+          <tr><th>{{ "STATS_MONTH" | translate }}</th><th class="num">kr.</th><th class="num">{{ "PIECES" | translate }}</th></tr>
+          @for (m of shrinkByMonth(); track m.month) {
+            <tr><td>{{ m.label }}</td><td class="num">{{ m.kr | number:'1.0-2' }}</td><td class="num">{{ m.units }}</td></tr>
+          }
+        </table>
+        <table class="data">
+          <tr><th>{{ "STATS_PRODUCT" | translate }}</th><th class="num">kr.</th><th class="num">{{ "PIECES" | translate }}</th></tr>
+          @for (p of shrinkByProduct(); track p.id) {
+            <tr><td>{{ p.name }}</td><td class="num">{{ p.kr | number:'1.0-2' }}</td><td class="num">{{ p.units }}</td></tr>
+          }
+        </table>
+      } @else {
+        <div class="hbars shrink">
+          @for (m of shrinkByMonth(); track m.month) {
+            <div class="hbar" [class.extra]="m.kr > 0" (mousemove)="show($event, tipShrink(m.label, m))" (mouseleave)="tip.set(null)">
+              <span class="name">{{ m.label }}</span>
+              <span class="track">@if (m.units) {<span class="fill" [style.width.%]="(m.kr < 0 ? -m.kr : m.kr) / maxShrinkKr() * 100"></span>}</span>
+              <span class="val">{{ m.kr > 0 ? '+' : '' }}{{ m.kr | number:'1.0-0' }} kr.</span>
+            </div>
+          }
+        </div>
+        <h3>{{ "STATS_SHRINK_PRODUCTS" | translate }}</h3>
+        <div class="hbars shrink">
+          @for (p of shrinkByProduct(); track p.id) {
+            <div class="hbar" [class.extra]="p.kr > 0" (mousemove)="show($event, tipShrink(p.name, p))" (mouseleave)="tip.set(null)">
+              <span class="name">{{ p.name }}</span>
+              <span class="track"><span class="fill" [style.width.%]="(p.kr < 0 ? -p.kr : p.kr) / maxShrinkKr() * 100"></span></span>
+              <span class="val">{{ p.kr > 0 ? '+' : '' }}{{ p.kr | number:'1.0-0' }} kr.</span>
+            </div>
+          }
+        </div>
+      }
+    }
   } @else if (loading()) {
     <p class="muted">…</p>
   }

@@ -7,7 +7,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatCardModule} from '@angular/material/card';
 import {MatIconModule} from '@angular/material/icon';
-import {Achievement, Badge, KitchenColour, NOTES_PER_KITCHEN, TOO_MANY_BATTLES, badgeList, highfiveId, kudosSummary} from '../../interfaces/kollegiet';
+import {Achievement, Badge, KitchenColour, NOTES_PER_KITCHEN, notesUp, TOO_MANY_BATTLES, badgeList, highfiveId, kudosSummary} from '../../interfaces/kollegiet';
 import {dayKey} from '../../interfaces/meal';
 import {AccessService} from '../../services/access.service';
 import {AuthService} from '../../services/auth.service';
@@ -142,7 +142,7 @@ export class KitchensComponent {
   // with all its notes up takes one down on the board first.
   protected async ask(kitchenId: string, item: string) {
     const posts = await firstValueFrom(this.kollegiet.posts$);
-    if (posts.filter(p => !p.parentId && p.kitchenId === this.me()).length >= NOTES_PER_KITCHEN) {
+    if (notesUp(posts, this.me()) >= NOTES_PER_KITCHEN) {
       this.notify.action(this.i18n.t('KOL_BORROW_FULL'), this.i18n.t('KOL_TO_BOARD'), 8000)
         .subscribe(() => this.router.navigate([], {queryParams: {tab: 'board'}}));
       return;

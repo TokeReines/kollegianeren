@@ -18,11 +18,13 @@ import {TranslateService} from '../../services/translate.service';
 import {sortValue} from '../../table-sort';
 import {TranslatePipe} from '../../translate.pipe';
 import type {Cell, Sheet} from 'write-excel-file/browser';
-import {AccountRow, Period, Table, TableCell, accounts, dayTable, kroner, matchesSearch, paymentMessage, paymentTable, periodEnded, periodRange, productTable,
+import {AccountRow, Period, Table, TableCell, accounts, dayTable, kroner, matchesSearch, partyTable, paymentMessage, paymentTable, periodEnded, periodRange, productTable,
   sinceSettled, sumRows, toCsv, toTable} from './accounting';
 import {MatCheckboxModule} from '@angular/material/checkbox';
+import {MatDialog} from '@angular/material/dialog';
 import {UsageService} from '../../services/usage.service';
 import {AccountingService} from './accounting.service';
+import {MobilePayComponent} from './mobilepay.component';
 
 // Product columns get a prefix, so a product called "name" or "total" cannot clash.
 const PRODUCT = 'p:';
@@ -30,7 +32,7 @@ const PRODUCT = 'p:';
 // The treasurer's view: what each resident bought in a period, and the total to collect.
 @Component({
   selector: 'app-accounting',
-  imports: [DecimalPipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDatepickerModule, MatFormFieldModule,
+  imports: [MobilePayComponent, DecimalPipe, FormsModule, MatButtonModule, MatButtonToggleModule, MatCheckboxModule, MatDatepickerModule, MatFormFieldModule,
     MatIconModule, MatInputModule, MatMenuModule, MatSortModule, MatTableModule, MatTooltipModule, TranslatePipe],
   templateUrl: './accounting.component.html',
   styleUrl: './accounting.component.scss',
@@ -40,7 +42,7 @@ export class AccountingComponent {
   private readonly i18n = inject(TranslateService);
   private readonly notify = inject(Notify);
   private readonly accounting = inject(AccountingService);
-
+  private readonly dialog = inject(MatDialog);
   // Siden sidste afregning: from the day after the newest period someone was marked paid for.
   private readonly settledTo = toSignal(this.accounting.lastSettled$, {initialValue: null});
   protected readonly sinceLast = computed(() => sinceSettled(this.settledTo()));
@@ -114,16 +116,15 @@ export class AccountingComponent {
     this.accounting.setPaid(this.from(), this.to(), row.userId, paid ? row.total : null).catch(this.notify.error);
   }
 
+  protected async openParties() {
+    const {PartyPanelComponent} = await import('../party/party-panel.component');
+    this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});
+  }
+
   protected copyMessage(row: AccountRow) {
     this.usage.act('accounting-message');
     const period = `${this.from().getDate()}/${this.from().getMonth() + 1} ${this.i18n.t('FOOD_TO')} ${this.to().getDate()}/${this.to().getMonth() + 1}`;
     this.notify.copy(paymentMessage(row, period, this.mobilePay(), k => this.i18n.t(k)), this.i18n.t('ACCOUNTING_MESSAGE_COPIED'));
-  }
-
-  protected saveMobilePay(value: string) {
-    if (value.trim() !== this.mobilePay()) {
-      this.accounting.saveMobilePay(value).catch(this.notify.error);
-    }
   }
 
   protected choose(period: Period | 'sinceSettled' | 'custom') {
@@ -195,6 +196,8 @@ export class AccountingComponent {
         [t('ACCOUNTING_SHEET_UNITS'), this.sheet('units')],
         [t('ACCOUNTING_SHEET_PRODUCTS'), productTable(rows, this.accounts().products, retail, t)],
         [t('ACCOUNTING_SHEET_DAYS'), dayTable(this.purchases(), rows, t)],
+        // Why a host's line is long: the parties their guests bought at. Only when there were any.
+        ...(rows.some(r => r.parties.length) ? [[t('ACCOUNTING_SHEET_PARTIES'), partyTable(this.purchases(), rows, t)] as [string, Table]] : []),
         ...(this.ended() ? [[t('ACCOUNTING_SHEET_PAYMENTS'), paymentTable(rows, this.settlement()?.paid, t)] as [string, Table]] : []),
       ];
       // Loaded on first use; only the treasurer ever needs it.

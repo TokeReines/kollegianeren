@@ -102,6 +102,26 @@ test('posts: as the own kitchen only, with the rate limit, replies and direct po
   await assertFails(post(as('tabA'), A, {}, 3));
 });
 
+test('posts: the own kitchen keeps its note up longer (Forlæng), and nothing else changes', async () => {
+  const day = 864e5;
+  const until = (days) => Timestamp.fromMillis(Date.now() + days * day);
+  // p1 is B's note; any of B's logins renews it, up to 31 days ahead.
+  await assertSucceeds(updateDoc(doc(as(B), 'posts', 'p1'), { keepUntil: until(30) }));
+  await assertFails(updateDoc(doc(as(B), 'posts', 'p1'), { keepUntil: until(40) }));
+  await assertFails(updateDoc(doc(as(B), 'posts', 'p1'), { keepUntil: until(-1) }));
+  await assertFails(updateDoc(doc(as(B), 'posts', 'p1'), { keepUntil: 'soon' }));
+  // Only keepUntil.
+  await assertFails(updateDoc(doc(as(B), 'posts', 'p1'), { keepUntil: until(30), text: 'Changed' }));
+  // Not another kitchen's.
+  await assertFails(updateDoc(doc(as(A), 'posts', 'p1'), { keepUntil: until(30) }));
+  await assertFails(updateDoc(doc(as('tabA'), 'posts', 'p1'), { keepUntil: until(30) }));
+  // Not a reply.
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'posts', 'reply'), { kitchenId: B, text: 'Svar', to: null, parentId: 'p1', createdAt: Timestamp.now() });
+  });
+  await assertFails(updateDoc(doc(as(B), 'posts', 'reply'), { keepUntil: until(30) }));
+});
+
 test('posts: the author takes back for five minutes; managers and the maker hide', async () => {
   await assertSucceeds(deleteDoc(doc(as(B), 'posts', 'p1')));
   const old = { kitchenId: A, text: 'x', to: null, parentId: null, createdAt: ts(Date.now() - H) };

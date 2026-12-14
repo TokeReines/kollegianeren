@@ -3,6 +3,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {User} from 'firebase/auth';
 import {filter, take} from 'rxjs';
 import {MatDialog} from '@angular/material/dialog';
+import {Router} from '@angular/router';
 import {MatIconModule} from '@angular/material/icon';
 import {AppUpdateService} from '../../services/app-update.service';
 import {AuthService} from '../../services/auth.service';
@@ -29,6 +30,14 @@ export class HomeComponent {
     authService.kitchen$.pipe(takeUntilDestroyed()).subscribe(m => {
       if (m && !authService.user()?.isAnonymous) {
         this.appUpdate.reportVersion(m.kitchenId, m.uid);
+      }
+    });
+    // Locked in another tab: as when locking here (LockDialogComponent), close what is open and go to the buy page.
+    const router = inject(Router);
+    authService.lockedElsewhere$.pipe(takeUntilDestroyed()).subscribe(() => {
+      dialog.closeAll();
+      if (router.url !== '/') {
+        void router.navigateByUrl('/');
       }
     });
     authService.user$.pipe(filter((u): u is User => !!u && !u.isAnonymous), take(1), takeUntilDestroyed()).subscribe(user => {

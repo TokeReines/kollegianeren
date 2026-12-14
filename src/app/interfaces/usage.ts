@@ -12,12 +12,12 @@ export const USAGE_ACTIONS = [
   // The app
   'open', 'bell', 'notice-open', 'notice-dismiss', 'banner', 'theme', 'language',
   // Buying
-  'buy', 'buy-group', 'purchase-remove',
+  'buy', 'buy-group', 'buy-guest', 'purchase-remove', 'party', 'party-guest', 'party-paid', 'party-copy', 'party-delete', 'lock', 'unlock',
   // Food club
   'meal-add', 'meal-edit', 'meal-delete', 'meal-cook', 'meal-signup', 'meal-signoff', 'meal-expense', 'meal-bill', 'meal-bill-undo',
   // Kollegiet
   'post', 'post-reply', 'highfive', 'badge', 'event', 'event-edit', 'rsvp', 'who-is-coming', 'live-call', 'live-call-end',
-  'poll', 'poll-close', 'vote', 'battle', 'battle-join', 'battle-calloff', 'gym', 'house-battle', 'house-battle-signup', 'house-battle-calloff', 'profile', 'shelf-guide', 'take-back', 'hide', 'note-take-down', 'lend-ask',
+  'poll', 'poll-close', 'vote', 'battle', 'battle-join', 'battle-calloff', 'gym', 'house-battle', 'house-battle-signup', 'house-battle-calloff', 'profile', 'shelf-guide', 'take-back', 'hide', 'note-take-down', 'note-renew', 'lend-ask',
   // Aktuelt
   'proposal-comment', 'proposal-vote', 'message', 'picture',
   // Statistik

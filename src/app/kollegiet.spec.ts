@@ -1,7 +1,7 @@
 import {Timestamp} from 'firebase/firestore';
 import {
   Battle, KEvent, Kudos, Post, Standing, Tally, addTick, badgeList, kudosSummary, battleState, burst, during, earnedAchievements, highfiveId, isInvited, kollegietNotices, newsNotices,
-  pollId, rsvpCounts, saleUnits, score, scoreboard, sortNotices, threads,
+  canRenew, noteEndsAt, noteUp, notesUp, pollId, renewedUntil, rsvpCounts, saleUnits, score, scoreboard, sortNotices, threads,
 } from './interfaces/kollegiet';
 import {Proposal, proposalNotices, sortProposals} from './interfaces/proposal';
 
@@ -78,6 +78,40 @@ describe('kollegiet board', () => {
     const t = threads([post('old', NOW - 3 * H), post('new', NOW - H), post('r2', NOW, 'old'), post('r1', NOW - 2 * H, 'old')]);
     expect(t.map(x => x.post.id)).toEqual(['old', 'new']);
     expect(t[0].replies.map(r => r.id)).toEqual(['r1', 'r2']);
+  });
+
+  it('takes a note down 14 days after the last word in it, unless its kitchen kept it up', () => {
+    const D = 24 * H;
+    const [quiet] = threads([post('n', NOW - 15 * D)]);
+    expect(noteUp(quiet, NOW)).toBe(false);
+    // A reply brings it back: 14 days from the reply.
+    const [talked] = threads([post('n', NOW - 15 * D), post('r', NOW - 2 * D, 'n')]);
+    expect(noteEndsAt(talked)).toBe(NOW + 12 * D);
+    expect(noteUp(talked, NOW)).toBe(true);
+    // Kept up ("Forlæng"): up to keepUntil, even with no word in it since.
+    const [kept] = threads([{...post('n', NOW - 40 * D), keepUntil: T(NOW + 5 * D)}]);
+    expect(noteUp(kept, NOW)).toBe(true);
+    expect(noteEndsAt(kept)).toBe(NOW + 5 * D);
+    // keepUntil never shortens it.
+    const [fresh] = threads([{...post('n', NOW), keepUntil: T(NOW + D)}]);
+    expect(noteEndsAt(fresh)).toBe(NOW + 14 * D);
+  });
+
+  it('counts only the notes a kitchen still has up, not its expired ones or its replies', () => {
+    const D = 24 * H;
+    const posts = [post('old', NOW - 20 * D), post('new', NOW - D), post('r', NOW, 'old'), {...post('b', NOW), kitchenId: 'B'}];
+    // The reply brings "old" back up; B's note is B's.
+    expect(notesUp(posts, 'A', NOW)).toBe(2);
+    expect(notesUp([post('old', NOW - 20 * D), post('new', NOW - D)], 'A', NOW)).toBe(1);
+    expect(notesUp(posts, 'C', NOW)).toBe(0);
+  });
+
+  it('offers Forlæng once 14 days or less are left, for a month from now', () => {
+    const D = 24 * H;
+    expect(canRenew(threads([post('n', NOW)])[0], NOW)).toBe(true);
+    expect(canRenew(threads([{...post('n', NOW), keepUntil: T(renewedUntil(NOW))}])[0], NOW)).toBe(false);
+    expect(canRenew(threads([{...post('n', NOW), keepUntil: T(NOW + 14 * D)}])[0], NOW)).toBe(true);
+    expect(renewedUntil(NOW)).toBe(NOW + 30 * D);
   });
 
   it('counts the answers to an event', () => {

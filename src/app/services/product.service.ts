@@ -1,7 +1,8 @@
 import {Injectable, inject} from '@angular/core';
-import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where} from 'firebase/firestore';
-import {Observable} from 'rxjs';
-import {EditableProduct, Product, ProductFields, tidyProductName} from '../interfaces/product';
+import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where, writeBatch} from 'firebase/firestore';
+import {Observable, switchMap} from 'rxjs';
+import {db, watchSynced} from '../firebase';
+import {EditableProduct, Product, ProductFields, monthKey, tidyProductName} from '../interfaces/product';
 import {AuthService} from './auth.service';
 import {kitchenCollection, watchInKitchen} from './kitchen-data';
 import {UsageService} from './usage.service';
@@ -17,6 +18,12 @@ export class ProductService {
 
   list(): Observable<Product[]> {
     return watchInKitchen<Product>(this.auth.kitchenId$, kid => kitchenCollection(kid, 'products'));
+  }
+
+  // Whether list() shows the server's stock and not an old local copy (offline, or the first moment
+  // after opening). A count is measured against the stock on screen, so it waits for this.
+  synced(): Observable<boolean> {
+    return this.auth.kitchenId$.pipe(switchMap(kid => watchSynced(kitchenCollection(kid, 'products'))));
   }
 
   // Only what the buy page shows. Most kitchens keep more inactive products than active ones (Ny8: 43
@@ -53,6 +60,25 @@ export class ProductService {
     return updateDoc(doc(this.products(), productId), {stock: increment(delta)});
   }
 
+  // Counted stock ("Ret lager", Optælling): each product moves by what was counted minus the stock
+  // seen when it was counted, so a sale made meanwhile is not undone. The difference is that month's
+  // svind (Product.shrink). One batch, so a count goes in whole or not at all.
+  count(counts: {product: Pick<Product, 'id'>, seen: number, counted: number}[]) {
+    const moved = counts.filter(c => c.counted !== c.seen);
+    if (!moved.length) {
+      return Promise.resolve();
+    }
+    this.usage.act('stock');
+    const month = `shrink.${monthKey(new Date())}`;
+    const batch = writeBatch(db);
+    for (const c of moved) {
+      const delta = c.counted - c.seen;
+      batch.update(doc(this.products(), c.product.id), {stock: increment(delta), [month]: increment(delta)});
+    }
+    return batch.commit();
+  }
+
+  // Starts following the stock (a number) or stops (null). Counting a followed stock is count().
   setStock(productId: string, stock: number | null) {
     this.usage.act('stock');
     return updateDoc(doc(this.products(), productId), {stock});

@@ -61,7 +61,7 @@ export class UsersComponent {
   }
 
   protected edit(user: User | null = null) {
-    this.dialog.open<ResidentDialogComponent, User | null, UserFields>(ResidentDialogComponent, {width: '440px', maxWidth: '94vw', data: user})
+    this.dialog.open<ResidentDialogComponent, User | null, UserFields & {id?: string}>(ResidentDialogComponent, {width: '440px', maxWidth: '94vw', data: user})
       .afterClosed().subscribe(fields => {
         if (fields) {
           (user ? this.userService.update(user, fields) : this.userService.add(fields)).catch(this.notify.error);

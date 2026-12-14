@@ -1,10 +1,11 @@
-import {Component, computed, inject, linkedSignal, resource, signal} from '@angular/core';
+import {Component, LOCALE_ID, computed, inject, linkedSignal, resource, signal} from '@angular/core';
 import {toObservable, toSignal} from '@angular/core/rxjs-interop';
 import {of, switchMap} from 'rxjs';
-import {DatePipe, DecimalPipe} from '@angular/common';
+import {DatePipe, DecimalPipe, formatDate} from '@angular/common';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {byRoom} from '../../interfaces/user';
+import {Shrink, lastMonths, shrinkByMonth, shrinkByProduct} from '../../interfaces/product';
 import {UserService} from '../../services/user.service';
 import {kr} from '../../format';
 import {joinNames} from '../buy-page/basket';
@@ -31,6 +32,7 @@ export class StatsComponent {
   private readonly statsService = inject(StatsService);
   private readonly i18n = inject(TranslateService);
   private readonly users = inject(UserService);
+  private readonly locale = inject(LOCALE_ID);
 
   protected readonly hours = Array.from({length: 24}, (_, h) => h);
   protected readonly days = signal(30);
@@ -78,6 +80,16 @@ export class StatsComponent {
   });
   protected readonly maxProductKr = computed(() => Math.max(1, ...(this.stats()?.products ?? []).map(p => p.kr)));
   protected readonly maxDayKr = computed(() => Math.max(1, ...(this.stats()?.daily ?? []).map(d => d.kr)));
+  // Svind: what counts of the stock found missing, the last six months, kept on the products
+  // (Product.shrink). From the products the statistics read anyway (StatsService).
+  private readonly products = computed(() => this.stats()?.catalogue ?? []);
+  private readonly shrinkMonths = lastMonths(new Date(), 6);
+  protected readonly shrinkByMonth = computed(() => shrinkByMonth(this.products(), this.shrinkMonths)
+    .map(m => ({...m, label: formatDate(new Date(Number(m.month.slice(0, 4)), Number(m.month.slice(5)) - 1, 1), 'MMM y', this.locale)})));
+  protected readonly shrinkByProduct = computed(() => shrinkByProduct(this.products(), this.shrinkMonths).slice(0, 8));
+  protected readonly hasShrink = computed(() => this.shrinkByProduct().length > 0 || this.shrinkByMonth().some(m => m.units !== 0));
+  protected readonly shrinkTotal = computed(() => this.shrinkByMonth().reduce((t, m) => ({units: t.units + m.units, kr: t.kr + m.kr}), {units: 0, kr: 0}));
+  protected readonly maxShrinkKr = computed(() => Math.max(1, ...this.shrinkByMonth().map(m => Math.abs(m.kr)), ...this.shrinkByProduct().map(p => Math.abs(p.kr))));
   protected readonly weekdays = computed(() => WEEKDAYS[this.i18n.language()]);
 
   protected setView(view: 'beer' | 'food') {
@@ -96,6 +108,10 @@ export class StatsComponent {
 
   protected tipProduct(p: ProductRow) {
     return `${p.name}: ${kr(p.kr)}, ${p.units} ${this.i18n.t('PIECES')}`;
+  }
+
+  protected tipShrink(name: string, s: Shrink) {
+    return `${name}: ${s.units > 0 ? '+' : ''}${s.units} ${this.i18n.t('PIECES')}, ${kr(s.kr)}`;
   }
 
   protected tipDay(d: DayRow) {

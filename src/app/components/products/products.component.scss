@@ -57,3 +57,95 @@
 .nowrap {
   white-space: nowrap;
 }
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.count-intro {
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Optælling: one box per product, and what it says against the stock.
+.mat-column-count {
+  flex: 0 0 152px;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  input {
+    width: 72px;
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: 8px;
+    background: var(--mat-sys-surface-container-lowest);
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-body-large);
+    font-variant-numeric: tabular-nums;
+
+    &:focus {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: -1px;
+    }
+  }
+
+  .delta {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Stays at the bottom while the list is walked through.
+.count-bar {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 16px;
+  background: var(--mat-sys-surface-container-high);
+  box-shadow: var(--mat-sys-level2);
+
+  .sum {
+    flex: 1 1 200px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Counting fits a phone: four narrow columns, no sideways scrolling.
+.products-table.counting {
+  width: 100%;
+
+  .mat-mdc-header-cell,
+  .mat-mdc-cell {
+    padding: 0 6px;
+  }
+
+  .mat-column-image {
+    width: 52px;
+  }
+
+  .mat-column-stock {
+    width: 56px;
+  }
+
+  .mat-column-count {
+    width: 112px;
+  }
+
+  .count input {
+    width: 60px;
+  }
+}

@@ -30,6 +30,12 @@ export const POST_MAX = 1000;
 export const NOTES_PER_KITCHEN = 3;
 // What the board loads: every kitchen's notes, with room for the maker's and a few kitchens more.
 export const NOTES_MAX = 80;
+// A note stays up this long after the last word in it (the note or its newest reply), then leaves
+// the board. Its kitchen can keep it up longer, NOTE_RENEW_DAYS at a time, like a library loan.
+export const NOTE_DAYS = 14;
+export const NOTE_RENEW_DAYS = 30;
+// How soon before it goes a kitchen is told on its own note.
+export const NOTE_WARN_DAYS = 3;
 export const REASON_MAX = 140;
 export const TITLE_MAX = 80;
 
@@ -41,6 +47,8 @@ export interface Post {
   to: string | null;
   parentId: string | null;
   createdAt: Timestamp;
+  // Kept up until then by its kitchen ("Forlæng"); notes only.
+  keepUntil?: Timestamp;
 }
 
 export const EVENT_KINDS = ['openKitchen', 'party', 'dinner', 'other'] as const;
@@ -313,8 +321,39 @@ export function threads(posts: Post[]): PostThread[] {
     .sort((a, b) => lastActivity(b) - lastActivity(a));
 }
 
-function lastActivity(t: PostThread): number {
+export function lastActivity(t: PostThread): number {
   return Math.max(millis(t.post.createdAt), ...t.replies.map(r => millis(r.createdAt)));
+}
+
+// When a note leaves the board: NOTE_DAYS after the last word in it, or later if its kitchen kept it
+// up. Not deleted: it is just no longer shown, and a reply would bring it back.
+export function noteEndsAt(t: PostThread): number {
+  return Math.max(lastActivity(t) + NOTE_DAYS * 864e5, millis(t.post.keepUntil ?? null) || 0);
+}
+
+export function noteUp(t: PostThread, now = Date.now()): boolean {
+  return noteEndsAt(t) > now;
+}
+
+// How many notes a kitchen has up on the board now: expired ones no longer count against
+// NOTES_PER_KITCHEN. Used by the board and by asking to borrow, so the two agree.
+export function notesUp(posts: Post[], kitchenId: string, now = Date.now()): number {
+  return threads(posts).filter(t => t.post.kitchenId === kitchenId && noteUp(t, now)).length;
+}
+
+// Whole days left, rounded up, for "goes in 2 days"; 0 when it is gone.
+export function noteDaysLeft(t: PostThread, now = Date.now()): number {
+  return Math.max(0, Math.ceil((noteEndsAt(t) - now) / 864e5));
+}
+
+// "Forlæng" is offered once a note has NOTE_DAYS or less left: before that it would change nothing.
+export function canRenew(t: PostThread, now = Date.now()): boolean {
+  return noteEndsAt(t) - now <= NOTE_DAYS * 864e5;
+}
+
+// What "Forlæng" sets: NOTE_RENEW_DAYS from now. It only ever moves the end later.
+export function renewedUntil(now = Date.now()): number {
+  return now + NOTE_RENEW_DAYS * 864e5;
 }
 
 export function rsvpCounts(e: Pick<KEvent, 'rsvp'>): Record<Rsvp, number> {

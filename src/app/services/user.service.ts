@@ -1,5 +1,5 @@
 import {Injectable, inject} from '@angular/core';
-import {addDoc, deleteDoc, doc, query, updateDoc, where} from 'firebase/firestore';
+import {addDoc, deleteDoc, doc, query, setDoc, updateDoc, where} from 'firebase/firestore';
 import {Observable} from 'rxjs';
 import {User, UserFields} from '../interfaces/user';
 import {AuthService} from './auth.service';
@@ -25,9 +25,17 @@ export class UserService {
     return watchInKitchen<User>(this.auth.kitchenId$, kid => query(kitchenCollection(kid, 'users'), where('active', '==', true)));
   }
 
-  add(user: UserFields) {
+  // An id for a resident not saved yet: the new-resident dialog draws its face from it (seed), and
+  // add() saves under it, so the face does not change once saved.
+  newId(): string {
+    return doc(this.users()).id;
+  }
+
+  add(user: UserFields & {id?: string}) {
     this.usage.act('resident-add');
-    return addDoc(this.users(), {...user, kitchen: this.auth.currentKitchenId});
+    const {id, ...fields} = user;
+    const data = {...fields, kitchen: this.auth.currentKitchenId};
+    return id ? setDoc(doc(this.users(), id), data) : addDoc(this.users(), data);
   }
 
   update(user: User, fields: Partial<UserFields>) {
