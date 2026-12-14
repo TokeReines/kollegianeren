@@ -22,35 +22,31 @@
     }
   </div>
 }
-@if (myLiveCall(); as e) {
-  <div class="live-call mine" role="status">
-    <span class="dot" aria-hidden="true"></span>
-    <span class="what"><b>📣 {{ "KOL_LIVE_YOURS" | translate }}: {{ e.title }}</b>
-      <span class="hint">{{ "KOL_LIVE_UNTIL" | translate }} {{ e.endsAt.toDate() | date:'HH:mm' }}</span></span>
-    <app-who-is-coming [event]="e" [host]="true" />
-  </div>
-}
-
-@if (featuredBattle(); as b) {
-  <div class="battles" [inert]="locked()">
-    <app-battle-ticker [battle]="b" />
-    @if (liveBattles().length > 1 && !locked()) {
-      <a mat-stroked-button class="more-battles" routerLink="/kollegiet" [queryParams]="{tab: 'battles'}">
-        +{{ liveBattles().length - 1 }} {{ (liveBattles().length === 2 ? "KOL_MORE_BATTLE" : "KOL_MORE_BATTLES") | translate }}
-      </a>
+<!-- "Lige nu": what is on, one chip each, in one row. Your own call, the battles, the parties. -->
+@if (myLiveCall() || featuredBattle() || houseBattles().length || liveParties().length) {
+  <div class="now" [attr.aria-label]="'BUY_NOW' | translate" role="group">
+    @if (myLiveCall(); as e) {
+      <div class="now-chip still" role="status">
+        <span class="now-dot" aria-hidden="true"></span>
+        <b>📣 {{ "KOL_LIVE_YOURS" | translate }}</b>
+        <span class="sub">{{ "KOL_LIVE_UNTIL" | translate }} {{ e.endsAt.toDate() | date:'HH:mm' }}</span>
+        <app-who-is-coming [event]="e" [host]="true" />
+      </div>
     }
-  </div>
-}
-
-@for (b of houseBattles(); track b.id) {
-  <div class="battles" [inert]="locked()">
-    <app-house-ticker [battle]="b" (opened)="openBattles()" />
-  </div>
-}
-
-@for (p of liveParties(); track p.id) {
-  <div class="battles">
-    <app-party-strip [party]="p" [locked]="locked()" (opened)="openParties()" />
+    @if (featuredBattle(); as b) {
+      <app-battle-ticker [battle]="b" [inert]="locked()" />
+      @if (liveBattles().length > 1 && !locked()) {
+        <a class="now-chip" routerLink="/kollegiet" [queryParams]="{tab: 'battles'}">
+          +{{ liveBattles().length - 1 }} {{ (liveBattles().length === 2 ? "KOL_MORE_BATTLE" : "KOL_MORE_BATTLES") | translate }}
+        </a>
+      }
+    }
+    @for (b of houseBattles(); track b.id) {
+      <app-house-ticker [battle]="b" [inert]="locked()" (opened)="openBattles()" />
+    }
+    @for (p of liveParties(); track p.id) {
+      <app-party-strip [party]="p" [locked]="locked()" (opened)="openParties()" />
+    }
   </div>
 }
 
