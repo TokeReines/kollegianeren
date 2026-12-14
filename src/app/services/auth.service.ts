@@ -1,6 +1,6 @@
 import {Injectable, computed, signal} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
-import {Observable, catchError, combineLatest, filter, from, map, of, shareReplay, distinctUntilChanged, switchMap} from 'rxjs';
+import {Observable, Subject, catchError, combineLatest, filter, from, map, of, shareReplay, distinctUntilChanged, switchMap} from 'rxjs';
 import {
   EmailAuthProvider, User, createUserWithEmailAndPassword, deleteUser, onAuthStateChanged, reauthenticateWithCredential,
   sendPasswordResetEmail, signInWithEmailAndPassword, signOut, verifyBeforeUpdateEmail,
@@ -76,6 +76,24 @@ export class AuthService {
   // For the guards: once Firebase has restored the session, so a reload straight onto a page is
   // stopped too.
   readonly locked$: Observable<boolean> = this.user$.pipe(map(user => lockedFor(this.screenLock(), user?.uid)));
+  // Locked in another tab or window of the app on this device (the shell leaves any other page then).
+  readonly lockedElsewhere$ = new Subject<void>();
+
+  constructor() {
+    // The lock is kept in localStorage, which every tab and window of the app on the device shares
+    // (a browser tab and the installed app, say). Locking or opening it in one does the same in the
+    // others, which would otherwise stay as they were until reloaded.
+    globalThis.addEventListener?.('storage', e => {
+      if (e.key !== LOCK_KEY && e.key !== null) {
+        return;
+      }
+      const was = this.locked();
+      this.screenLock.set(parseLock(readStored(LOCK_KEY)));
+      if (!was && this.locked()) {
+        this.lockedElsewhere$.next();
+      }
+    });
+  }
 
   // Owners and treasurers manage products, residents, accounts and logins; tablets only buy. Only
   // in a kitchen that exists: the maker, or a login whose invite failed, has none to manage.
