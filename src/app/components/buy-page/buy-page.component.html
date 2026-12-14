@@ -50,7 +50,7 @@
 
 @for (p of liveParties(); track p.id) {
   <div class="battles">
-    <app-party-strip [party]="p" [locked]="locked()" (opened)="openParties()" (addGuest)="addGuest(p)" />
+    <app-party-strip [party]="p" [locked]="locked()" (opened)="openParties()" />
   </div>
 }
 

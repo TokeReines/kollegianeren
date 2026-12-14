@@ -9,7 +9,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {Product, fitsStock, isLowStock, stockLeft} from '../../interfaces/product';
-import {GuestBuyer, PARTY_GUESTS_MAX, Party, PartyGuest, guestKey} from '../../interfaces/party';
+import {GuestBuyer, guestKey} from '../../interfaces/party';
 import {User, byRoom} from '../../interfaces/user';
 import {ProductService} from '../../services/product.service';
 import {PurchaseService} from '../../services/purchase.service';
@@ -286,17 +286,6 @@ export class BuyPageComponent {
     }
     const {PartyPanelComponent} = await import('../party/party-panel.component');
     this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});
-  }
-
-  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name. Not on a
-  // screen locked to buying: a made-up guest would drink on a host's bill.
-  protected async addGuest(party: Party) {
-    if (Object.keys(party.guests ?? {}).length >= PARTY_GUESTS_MAX || this.locked()) {
-      return;
-    }
-    const {GuestDialogComponent} = await import('../party/party-dialogs');
-    this.dialog.open(GuestDialogComponent, {width: '520px', maxWidth: '94vw', data: party})
-      .afterClosed().subscribe((guest?: PartyGuest) => guest && this.party.addGuest(party, guest).catch(this.notify.error));
   }
 
   private onlyLeft(product: Product): string {
