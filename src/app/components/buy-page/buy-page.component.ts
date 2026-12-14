@@ -9,6 +9,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {Product, fitsStock, isLowStock, stockLeft} from '../../interfaces/product';
+import {GuestBuyer, Party, PartyGuest, guestKey} from '../../interfaces/party';
 import {User, byRoom} from '../../interfaces/user';
 import {ProductService} from '../../services/product.service';
 import {PurchaseService} from '../../services/purchase.service';
@@ -26,9 +27,21 @@ import {KollegietService} from '../../services/kollegiet.service';
 import {LeagueService} from '../../services/league.service';
 import {BattleTickerComponent} from '../kollegiet/battle-ticker.component';
 import {HouseTickerComponent} from '../house-battle/house-ticker.component';
+import {PartyStripComponent} from '../party/party-strip.component';
 import {HouseBattleService} from '../../services/house-battle.service';
+import {PartyService} from '../../services/party.service';
 import {KitchenChipComponent} from '../kollegiet/kitchen-chip.component';
 import {WhoIsComingComponent} from '../kollegiet/who-is-coming.component';
+import {lockCodeOk} from '../toolbar/lock';
+
+// Someone chosen to buy: a resident, or a guest at a party that is on.
+interface Buyer {
+  id: string;
+  name: string;
+  user?: User;
+  // A guest buys on their host's bill.
+  guest?: {guest: GuestBuyer, host: User};
+}
 
 // How long the confirmation of a purchase stays in the bar.
 const CONFIRM_MS = 4000;
@@ -42,7 +55,7 @@ const IDLE_MS = 60_000;
 @Component({
   selector: 'app-buy-page',
   imports: [DatePipe, DecimalPipe, MatBadgeModule, MatButtonModule, MatIconModule, TranslatePipe, ProductPictureComponent, ResidentAvatarComponent,
-    BattleTickerComponent, HouseTickerComponent, KitchenChipComponent, RouterLink, WhoIsComingComponent],
+    BattleTickerComponent, HouseTickerComponent, KitchenChipComponent, PartyStripComponent, RouterLink, WhoIsComingComponent],
   templateUrl: './buy-page.component.html',
   styleUrl: './buy-page.component.scss',
   // Any touch (a tap, or scrolling to find oneself) counts as still being here.
@@ -74,9 +87,21 @@ export class BuyPageComponent {
   // In the order they were tapped, which is the order they are named in afterwards.
   private readonly buyerIds = signal<string[]>([]);
   protected readonly product = computed(() => this.allProducts().find(p => p.id === this.productId()) ?? null);
-  protected readonly buyers = computed(() => this.buyerIds()
-    .map(id => this.residents().find(u => u.id === id)).filter((u): u is User => !!u));
+  // Guests at the parties that are on (interfaces/party.ts): above the residents, while it lasts.
+  private readonly party = inject(PartyService);
+  protected readonly liveParties = this.party.live;
+  // Each with their host, whose bill they buy on; a guest whose host has moved out is not shown.
+  protected readonly guests = computed(() => this.party.guests().flatMap(g => {
+    const host = this.residents().find(u => u.id === g.hostId);
+    return host ? [{...g, host, key: guestKey(g.partyId, g.guestId)}] : [];
+  }));
+  protected readonly buyers = computed(() => this.buyerIds().map((id): Buyer | null => {
+    const user = this.residents().find(u => u.id === id);
+    const guest = user ? undefined : this.guests().find(g => g.key === id);
+    return user ? {id, name: user.name, user} : guest ? {id, name: guest.name, guest: {guest, host: guest.host}} : null;
+  }).filter((b): b is Buyer => !!b));
   protected readonly perPerson = computed(() => (this.product()?.price ?? 0) * this.amount());
+  protected readonly withGuests = computed(() => this.buyers().some(b => b.guest));
 
   // A short confirmation of the last purchase.
   protected readonly confirmation = signal('');
@@ -149,8 +174,18 @@ export class BuyPageComponent {
     return product.id === this.productId() ? this.amount() : 0;
   }
 
-  protected isBuyer(user: User) {
-    return this.buyerIds().includes(user.id);
+  protected isBuyer(id: string) {
+    return this.buyerIds().includes(id);
+  }
+
+  // "på 217's regning": whose bill a guest buys on.
+  protected onBill(room: string): string {
+    return this.i18n.t('PARTY_ON_BILL').replace('{room}', room);
+  }
+
+  // The room of the resident who brought the guest, and pays: under "Gæster", that says whose guest it is.
+  protected hostRoom(guest: GuestBuyer): string {
+    return this.residents().find(u => u.id === guest.hostId)?.room ?? '';
   }
 
   // Another product starts over at one, as before.
@@ -180,15 +215,16 @@ export class BuyPageComponent {
     }
   }
 
-  protected toggleBuyer(user: User, event: Event) {
+  // A resident's id, or a guest's key.
+  protected toggleBuyer(id: string, event: Event) {
     event.preventDefault();
     // One more buyer takes the amount once more: there may not be enough for them all.
     const product = this.product();
-    if (product && !this.isBuyer(user) && !fitsStock(product, this.amount(), this.buyerIds().length + 1)) {
+    if (product && !this.isBuyer(id) && !fitsStock(product, this.amount(), this.buyerIds().length + 1)) {
       this.notify.info(this.onlyLeft(product));
       return;
     }
-    this.buyerIds.update(ids => ids.includes(user.id) ? ids.filter(id => id !== user.id) : [...ids, user.id]);
+    this.buyerIds.update(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
   }
 
   protected restartIdle() {
@@ -214,7 +250,7 @@ export class BuyPageComponent {
       this.notify.info(this.onlyLeft(product));
       return;
     }
-    this.purchaseService.sell(product, amount, buyers).catch(this.notify.error);
+    this.purchaseService.sell(product, amount, buyers.flatMap(b => b.user ?? []), buyers.flatMap(b => b.guest ?? [])).catch(this.notify.error);
     const t = (k: string) => this.i18n.t(k);
     this.confirm(describeSale(buyers.map(u => u.name), [[amount, product.name]],
       {and: t('BEERSYSTEM_AND'), bought: t('BEERSYSTEM_BOUGHT'), each: t('BUY_EACH')}));
@@ -230,6 +266,23 @@ export class BuyPageComponent {
   protected async openBattles() {
     const {HouseBattlesPanelComponent} = await import('../house-battle/house-battles-panel.component');
     this.dialog.open(HouseBattlesPanelComponent, {width: '560px', maxWidth: '96vw', autoFocus: 'dialog'});
+  }
+
+  // The kitchen's parties with guests: make one, add guests, see who owes their host afterwards.
+  protected async openParties() {
+    const {PartyPanelComponent} = await import('../party/party-panel.component');
+    this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});
+  }
+
+  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name. On a screen
+  // locked to buying, only with the lock's code: a made-up guest would drink on a host's bill.
+  protected async addGuest(party: Party) {
+    if (!(await lockCodeOk(this.dialog, this.auth))) {
+      return;
+    }
+    const {GuestDialogComponent} = await import('../party/party-dialogs');
+    this.dialog.open(GuestDialogComponent, {width: '520px', maxWidth: '94vw', data: party})
+      .afterClosed().subscribe((guest?: PartyGuest) => guest && this.party.addGuest(party, guest).catch(this.notify.error));
   }
 
   private onlyLeft(product: Product): string {

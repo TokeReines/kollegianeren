@@ -45,12 +45,19 @@
   </div>
 }
 
+@for (p of liveParties(); track p.id) {
+  <div class="battles">
+    <app-party-strip [party]="p" (opened)="openParties()" (addGuest)="addGuest(p)" />
+  </div>
+}
+
 <div class="panes">
   <section class="pane" [attr.aria-label]="'BUY_PRODUCTS' | translate">
     <header>
       <h2>{{ "BUY_PRODUCTS" | translate }}</h2>
-      <button mat-button class="history" (click)="openBattles()"><mat-icon>emoji_events</mat-icon> {{ "HOUSE_BUTTON" | translate }}</button>
-      <button mat-button class="history" (click)="openHistory()"><mat-icon>history</mat-icon> {{ "BEERSYSTEM_HISTORY" | translate }}</button>
+      <button mat-button class="history" (click)="openBattles()" [attr.aria-label]="'HOUSE_BUTTON' | translate"><mat-icon>emoji_events</mat-icon> <span class="wide">{{ "HOUSE_BUTTON" | translate }}</span></button>
+      <button mat-button class="history" (click)="openParties()" [attr.aria-label]="'PARTY_BUTTON' | translate"><mat-icon>celebration</mat-icon> <span class="wide">{{ "PARTY_BUTTON" | translate }}</span></button>
+      <button mat-button class="history" (click)="openHistory()" [attr.aria-label]="'BEERSYSTEM_HISTORY' | translate"><mat-icon>history</mat-icon> <span class="wide">{{ "BEERSYSTEM_HISTORY" | translate }}</span></button>
     </header>
     <div class="grid products">
       @for (p of products(); track p.id) {
@@ -72,15 +79,30 @@
 
   <section class="pane residents-pane" [attr.aria-label]="'BUY_RESIDENTS' | translate">
     <header>
-      <h2>{{ "BUY_RESIDENTS" | translate }}</h2>
+      <!-- With guests at a party they come first, under this heading, and the residents under their own. -->
+      <h2>{{ (guests().length ? "PARTY_GUESTS" : "BUY_RESIDENTS") | translate }}</h2>
       @if (buyers().length) {
         <span class="chosen">{{ buyers().length }} {{ "BUY_CHOSEN" | translate }}</span>
       }
     </header>
     <div class="grid residents">
+      @if (guests().length) {
+        @for (g of guests(); track g.key) {
+          <button type="button" class="tile resident guest" [class.selected]="isBuyer(g.key)" [attr.aria-pressed]="isBuyer(g.key)"
+                  [attr.aria-label]="g.name + ', ' + ('PARTY_GUEST_OF' | translate) + ' ' + hostRoom(g)"
+                  (click)="toggleBuyer(g.key, $event)" (contextmenu)="toggleBuyer(g.key, $event)">
+            <app-resident-avatar [resident]="g" [size]="48" />
+            <span class="text">
+              <span class="name">{{ g.name }}</span>
+              <span class="room">{{ hostRoom(g) }}</span>
+            </span>
+          </button>
+        }
+        <h3 class="group">{{ "BUY_RESIDENTS" | translate }}</h3>
+      }
       @for (u of residents(); track u.id) {
-        <button type="button" class="tile resident" [class.selected]="isBuyer(u)" [attr.aria-pressed]="isBuyer(u)" [attr.aria-label]="u.name + ', ' + u.room"
-                (click)="toggleBuyer(u, $event)" (contextmenu)="toggleBuyer(u, $event)">
+        <button type="button" class="tile resident" [class.selected]="isBuyer(u.id)" [attr.aria-pressed]="isBuyer(u.id)" [attr.aria-label]="u.name + ', ' + u.room"
+                (click)="toggleBuyer(u.id, $event)" (contextmenu)="toggleBuyer(u.id, $event)">
           <app-resident-avatar [resident]="u" [size]="48" />
           <span class="text">
             <span class="name">{{ u.name }}</span>
@@ -111,10 +133,11 @@
       </div>
       <div class="sum">
         @if (buyers().length > 1) {
-          <span class="each">{{ amount() }} {{ "BUY_EACH_ONE" | translate }} · {{ perPerson() | number:'1.0-2' }} kr. {{ "BUY_PER_PERSON" | translate }}</span>
+          <span class="each">{{ amount() }} {{ "BUY_EACH_ONE" | translate }} · {{ perPerson() | number:'1.0-2' }} kr. {{ "BUY_PER_PERSON" | translate }}@if (withGuests()) {. {{ "PARTY_GUESTS_ON_BILL" | translate }}}</span>
           <span class="total">{{ "BUY_TOTAL" | translate }} <b>{{ perPerson() * buyers().length | number:'1.0-2' }} kr.</b> ({{ amount() * buyers().length }} {{ "PIECES" | translate }})</span>
         } @else if (buyers().length === 1) {
-          <span class="each">{{ buyers()[0].name }}</span>
+          <!-- A guest's purchase is the host's: say so before it is bought. -->
+          <span class="each">{{ buyers()[0].name }}@if (buyers()[0].guest; as g) {, {{ onBill(g.host.room) }}}</span>
           <span class="total">{{ "BUY_TOTAL" | translate }} <b>{{ perPerson() | number:'1.0-2' }} kr.</b></span>
         } @else {
           <span class="each hint">{{ "BUY_PICK" | translate }}</span>

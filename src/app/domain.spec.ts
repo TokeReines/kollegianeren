@@ -3,6 +3,7 @@ import {accounts, matchesSearch, periodEnded, periodRange, sumRows, toCsv, toTab
 import {isBillLine} from './interfaces/meal';
 import {authErrorKey, errorKey, resetLooksSent} from './interfaces/errors';
 import {canTakeBack} from './interfaces/purchase';
+import {LOCK_CODE, hashLockCode, lockWait, lockedFor, parseLock} from './interfaces/lock';
 import {parseDanishDate} from './date-adapter';
 import {notBlank} from './validators';
 import {FormControl} from '@angular/forms';
@@ -177,6 +178,11 @@ describe('residents', () => {
     expect(initials('Anna Holm')).toBe('AH');
     expect(initials('Beboer 230')).toBe('B2');
     expect(initials('bo')).toBe('B');
+    // A name typed by hand, as a party guest's is: letters and digits only, never half an emoji.
+    expect(initials('<b>Emil</b> 🍺')).toBe('B');
+    expect(initials('Åse 🎉 Ørum')).toBe('ÅØ');
+    expect(initials('🍺')).toBe('?');
+    expect(initials('  ')).toBe('?');
     expect(tone('Anna Holm')).toBe(tone('Anna Holm'));
     expect([0, 1, 2]).toContain(tone('x'));
   });
@@ -466,5 +472,28 @@ describe('everyday fixes', () => {
     expect(AVATAR_BACKGROUNDS).toContain(avatarBackground('abc'));
     expect(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(avatarBackground)).size).toBeGreaterThan(1);
     expect(AVATAR_BACKGROUNDS).toContain(avatarBackground(''));
+  });
+
+  it('locks a screen to buying with a code of its own, for the login that locked it only', async () => {
+    const lock = {uid: 'abc', salt: 's1', hash: await hashLockCode('1234', 's1')};
+    expect(lockedFor(lock, 'abc')).toBe(true);
+    expect(lockedFor(lock, 'xyz')).toBe(false);
+    expect(lockedFor(null, 'abc')).toBe(false);
+    expect(lockedFor(lock, null)).toBe(false);
+    expect(parseLock(JSON.stringify(lock))).toEqual(lock);
+    expect(parseLock('abc')).toBeNull();
+    expect(parseLock(null)).toBeNull();
+    // Salted: the same code on another lock is another hash.
+    expect(await hashLockCode('1234', 's2')).not.toBe(lock.hash);
+    expect(await hashLockCode('1234', 's1')).toBe(lock.hash);
+    expect(['1234', '12345678'].every(c => LOCK_CODE.test(c))).toBe(true);
+    expect(['123', '123456789', '12a4', ''].some(c => LOCK_CODE.test(c))).toBe(false);
+  });
+
+  it('makes you wait after three wrong codes', () => {
+    expect(lockWait({fails: 2, failAt: 1000}, 1000)).toBe(0);
+    expect(lockWait({fails: 3, failAt: 1000}, 1000)).toBe(30e3);
+    expect(lockWait({fails: 3, failAt: 1000}, 31e3)).toBe(0);
+    expect(lockWait({}, 0)).toBe(0);
   });
 });

@@ -1,4 +1,4 @@
-import {Injectable, computed} from '@angular/core';
+import {Injectable, computed, signal} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {Observable, catchError, combineLatest, filter, from, map, of, shareReplay, distinctUntilChanged, switchMap} from 'rxjs';
 import {
@@ -8,6 +8,7 @@ import {
 import {doc} from 'firebase/firestore';
 import {getDoc, onSnapshot} from '../read-meter';
 import {auth, db, watchDoc} from '../firebase';
+import {ScreenLock, hashLockCode, lockWait, lockedFor, newSalt, parseLock} from '../interfaces/lock';
 
 export type Role = 'owner' | 'treasurer' | 'tablet';
 
@@ -18,6 +19,8 @@ export interface Membership {
 }
 
 const CACHE_KEY = 'kollegianeren.membership';
+// The lock on this device, if it is locked to buying (see lock()).
+const LOCK_KEY = 'kollegianeren.locked';
 
 @Injectable({providedIn: 'root'})
 export class AuthService {
@@ -63,9 +66,20 @@ export class AuthService {
   readonly user = toSignal(this.user$, {initialValue: null});
   readonly membership = toSignal(this.membership$, {initialValue: null});
   readonly role = computed(() => this.membership()?.role ?? null);
+
+  // "Lås til køb": an owner's or treasurer's login on a screen everyone uses, at a party say, acts as
+  // a tablet login until the code chosen when locking is typed (interfaces/lock.ts). Kept on the
+  // device, so a reload does not open it. It guards the app's screens only; the rules still let the
+  // login do what it may, which is why a shared screen is best given a tablet login of its own.
+  private readonly screenLock = signal(parseLock(readStored(LOCK_KEY)));
+  readonly locked = computed(() => lockedFor(this.screenLock(), this.user()?.uid));
+  // For the guards: once Firebase has restored the session, so a reload straight onto a page is
+  // stopped too.
+  readonly locked$: Observable<boolean> = this.user$.pipe(map(user => lockedFor(this.screenLock(), user?.uid)));
+
   // Owners and treasurers manage products, residents, accounts and logins; tablets only buy. Only
   // in a kitchen that exists: the maker, or a login whose invite failed, has none to manage.
-  readonly canManage = computed(() => this.hasKitchen() && !!this.role() && this.role() !== 'tablet');
+  readonly canManage = computed(() => this.hasKitchen() && !!this.role() && this.role() !== 'tablet' && !this.locked());
 
   // The signed-in kitchen's id right now, for writes triggered by the user.
   get currentKitchenId(): string {
@@ -109,7 +123,45 @@ export class AuthService {
     await verifyBeforeUpdateEmail(user, newEmail);
   }
 
+  async lock(code: string) {
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      const salt = newSalt();
+      this.setLock({uid, salt, hash: await hashLockCode(code, salt)});
+    }
+  }
+
+  // Milliseconds to wait before the next try, after too many wrong codes.
+  lockWait(now = Date.now()): number {
+    const lock = this.screenLock();
+    return lock ? lockWait(lock, now) : 0;
+  }
+
+  // Opens the lock if the code is right; counts a wrong one. Works offline. With open false it only
+  // checks the code: for what a locked screen may do with it, like adding a guest.
+  async unlock(code: string, open = true): Promise<boolean> {
+    const lock = this.screenLock();
+    if (!lock) {
+      return true;
+    }
+    if (lockWait(lock) > 0) {
+      return false;
+    }
+    if (await hashLockCode(code, lock.salt) === lock.hash) {
+      this.setLock(open ? null : {...lock, fails: 0});
+      return true;
+    }
+    this.setLock({...lock, fails: (lock.fails ?? 0) + 1, failAt: Date.now()});
+    return false;
+  }
+
+  private setLock(lock: ScreenLock | null) {
+    writeStored(LOCK_KEY, lock && JSON.stringify(lock));
+    this.screenLock.set(lock);
+  }
+
   logout() {
+    this.setLock(null);
     try {
       localStorage.removeItem(CACHE_KEY);
     } catch {
@@ -141,6 +193,26 @@ function watchMembership(uid: string): Observable<Membership> {
       }
     });
   });
+}
+
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string | null) {
+  try {
+    if (value === null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, value);
+    }
+  } catch {
+    // Storage unavailable: the lock lasts until the page is reloaded.
+  }
 }
 
 function readCache(uid: string): Membership | null {

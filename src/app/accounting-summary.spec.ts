@@ -1,5 +1,5 @@
 import {Timestamp} from 'firebase/firestore';
-import {Accounts, AccountsMonth, Bought, Removed, accounts, fromSummary, monthsOf} from './components/accounting/accounting';
+import {Accounts, AccountsMonth, Bought, Removed, accounts, fromSummary, monthsOf, partyTable} from './components/accounting/accounting';
 import {dayName} from './components/stats/stats';
 // @ts-expect-error: plain JavaScript, the nightly job's own code (ops/stats-summary.js uses it).
 import {summariseAccounts} from '../../ops/lib/accounts-summary.js';
@@ -24,6 +24,9 @@ interface Made extends Bought {
 // Prices as kitchens set them, some not in whole øre (a crate's price over its bottles).
 const PRODUCTS = [['Tuborg', 7.5], ['Cocio', 12.95], ['Kildevæld', 5], ['Smirnoff', 14.125], ['Fernet', 19.99], ['Sodavand', 85 / 24]] as const;
 const USERS = [['u1', 'Anna', '101'], ['u2', 'Bo', '102'], ['u3', 'Cille', null], ['u4', 'Dan', '104'], ['u5', 'Eva', '105'], ['u6', 'Finn', '106']] as const;
+// Party guests buying on a resident's bill (interfaces/party.ts).
+const PARTIES = [['f1', 'Julefrokost'], ['f2', 'Fredagsbar']] as const;
+const GUESTS = ['g1', 'g2', 'g3'];
 
 function kitchen(seed: number) {
   const rnd = random(seed);
@@ -39,14 +42,17 @@ function kitchen(seed: number) {
     // A group buy: one timestamp for several residents, as one batch with serverTimestamp() gives.
     const ts = new Timestamp(Math.floor(t / 1000), Math.floor(rnd() * 1e9));
     const buyers = rnd() < 0.2 ? USERS.slice(0, 2 + Math.floor(rnd() * 3)) : [pick(USERS)];
+    // Now and then a guest at a party, on the buyer's bill.
+    const [party, partyTitle] = pick(PARTIES);
+    const guest = rnd() < 0.15 ? {party, partyTitle, guest: pick(GUESTS)} : {};
     for (const [userId, userName, userRoom] of buyers) {
-      made.push({id: `p${String(++id).padStart(5, '0')}`, ts, userId, userName, userRoom, productName, amount, price: unit * amount});
+      made.push({id: `p${String(++id).padStart(5, '0')}`, ts, day: dayName(ts.toDate()), userId, userName, userRoom, productName, amount, price: unit * amount, ...guest});
     }
   }
   // The newest purchase before the backup lands exactly at it, as a group, to test the trimmed `through`.
   const group = new Timestamp(Math.floor(backupAt / 1000) - 1, 123456789);
   for (const [userId, userName, userRoom] of USERS.slice(0, 3)) {
-    made.push({id: `p${String(++id).padStart(5, '0')}`, ts: group, userId, userName, userRoom, productName: 'Tuborg', amount: 1, price: 7.5});
+    made.push({id: `p${String(++id).padStart(5, '0')}`, ts: group, day: dayName(group.toDate()), userId, userName, userRoom, productName: 'Tuborg', amount: 1, price: 7.5});
   }
   made.sort((a, b) => a.ts.valueOf() < b.ts.valueOf() ? -1 : a.ts.valueOf() > b.ts.valueOf() ? 1 : a.id < b.id ? -1 : 1);
 
@@ -59,7 +65,7 @@ function kitchen(seed: number) {
       const afterBackup = p.ts.toMillis() > backupAt || rnd() < 0.5;
       const at = afterBackup ? Math.max(p.ts.toMillis(), backupAt) + 3600e3 + rnd() * 3600e3 : p.ts.toMillis() + rnd() * 60e3;
       removed.push({id: p.id, userId: p.userId, productName: p.productName, amount: p.amount, price: p.price, timestamp: p.ts,
-        removedAt: Timestamp.fromMillis(Math.min(at, end))});
+        removedAt: Timestamp.fromMillis(Math.min(at, end)), ...(p.party ? {party: p.party, guest: p.guest} : {})});
     }
   }
   const gone = new Set(removed.map(r => r.id));
@@ -105,6 +111,8 @@ describe('Regnskab from the nightly summary', () => {
         const lines = fromSummary(monthsOf(from, to).map(m => k.months[m]), from, to, after, notes);
         expect(sorted(accounts(lines))).toEqual(sorted(truth));
         expect(truth.sums.purchases).toBeGreaterThan(0);
+        // The parties too: which hosts' guests bought what, and how many guests.
+        expect(partyTable(lines, truth.rows, key => key)).toEqual(partyTable(k.made.filter(p => !k.gone.has(p.id) && inPeriod(p)), truth.rows, key => key));
       });
     }
   }

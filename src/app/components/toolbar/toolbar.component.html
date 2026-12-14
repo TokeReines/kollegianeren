@@ -5,6 +5,15 @@
   </button>
   <span class="title" [class.kiosk]="sidenav.railHidden()">{{ kitchenName() }}</span>
   @if (worn(); as w) {
+    @if (locked()) {
+      <!-- Locked to buying: the badges are worn, but lead nowhere. -->
+      <span class="worn">
+        @for (b of w.badges; track b.badge) {
+          <span class="pin">{{ "KOL_BADGE_ICON_" + b.badge | translate }}@if (b.count > 1) {<small>{{ b.count }}</small>}</span>
+        }
+        @if (w.highfives) { <span class="pin">🙌<small>{{ w.highfives }}</small></span> }
+      </span>
+    } @else {
     <!-- The badges the kitchen has been given, worn next to its name. New ones wiggle. -->
     <a class="worn" routerLink="/kollegiet" [queryParams]="{tab: 'kitchens', kitchen: w.kitchenId}"
        [matTooltip]="w.label" [attr.aria-label]="w.label">
@@ -15,9 +24,16 @@
         <span class="pin" [class.fresh]="w.freshHighfive">🙌<small>{{ w.highfives }}</small></span>
       }
     </a>
+    }
   }
   <span class="fill-space"></span>
-  @if (notices().length) {
+  @if (locked()) {
+    <!-- Locked to buying: says so, and opens with the login's password. -->
+    <button mat-stroked-button class="lock-chip" (click)="unlock()" [matTooltip]="'LOCK_OPEN_TITLE' | translate">
+      <mat-icon>lock</mat-icon> <span class="lock-text">{{ "LOCK_ON" | translate }}</span>
+    </button>
+  }
+  @if (notices().length && !locked()) {
     <button class="message-button" mat-icon-button [matMenuTriggerFor]="noticeMenu"
        [attr.aria-label]="'NOTICES' | translate" [matTooltip]="'NOTICES' | translate" [matBadge]="notices().length" (menuOpened)="usage.act('bell')">
       <mat-icon>notifications_active</mat-icon>
@@ -47,7 +63,7 @@
       </div>
     </div>
     <mat-divider />
-    @if (worn()?.kitchenId ?? myKitchen(); as kid) {
+    @if (!locked() && (worn()?.kitchenId ?? myKitchen()); as kid) {
       <a mat-menu-item routerLink="/kollegiet" [queryParams]="{tab: 'kitchens', kitchen: kid}">
         <mat-icon>storefront</mat-icon>
         <span>{{ "ACCOUNT_KITCHEN" | translate }}</span>
@@ -72,9 +88,22 @@
       </button>
     }
     <mat-divider />
-    <button mat-menu-item (click)="logout()">
-      <mat-icon>logout</mat-icon>
-      <span>{{ "LOG_OUT" | translate }}</span>
-    </button>
+    @if (locked()) {
+      <button mat-menu-item (click)="unlock()">
+        <mat-icon>lock_open</mat-icon>
+        <span>{{ "LOCK_OPEN" | translate }}</span>
+      </button>
+    } @else {
+      @if (canManage()) {
+        <button mat-menu-item (click)="lock()">
+          <mat-icon>lock</mat-icon>
+          <span>{{ "LOCK" | translate }}</span>
+        </button>
+      }
+      <button mat-menu-item (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        <span>{{ "LOG_OUT" | translate }}</span>
+      </button>
+    }
   </mat-menu>
 </mat-toolbar>

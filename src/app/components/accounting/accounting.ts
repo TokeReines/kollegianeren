@@ -11,6 +11,8 @@ export interface AccountRow {
   // Per product name: units bought, and kroner.
   units: Record<string, number>;
   kr: Record<string, number>;
+  // The parties at which guests bought on this resident's bill, by title.
+  parties: string[];
 }
 
 export interface Accounts {
@@ -23,7 +25,8 @@ export interface Accounts {
 
 // A purchase, or several of one product by one resident on one day added up (`n` purchases, from
 // the summary, with its `day`). A purchase read live has its timestamp instead.
-export type Bought = Pick<Purchase, 'userId' | 'userName' | 'userRoom' | 'productName' | 'amount' | 'price'>
+// A party guest's has the party and the guest on it (interfaces/party.ts), from the summary too.
+export type Bought = Pick<Purchase, 'userId' | 'userName' | 'userRoom' | 'productName' | 'amount' | 'price' | 'party' | 'partyTitle' | 'guest'>
   & {n?: number, day?: string, timestamp?: Timestamp | null};
 
 // The Danish day ("2026-10-01") a line belongs to; '' when it cannot be told.
@@ -53,14 +56,17 @@ const round = (n: number) => Math.round(n * 100 + 1e-4) / 100;
 
 // Who bought how much of what: one row per resident, one column per product, and a total.
 export function accounts(purchases: Bought[]): Accounts {
-  const byUser = new Map<string, AccountRow & {at: string}>();
+  const byUser = new Map<string, Omit<AccountRow, 'parties'> & {at: string, parties: Set<string>}>();
   const labels = productLabels(purchases);
   const products = new Set<string>();
   const sums: Accounts['sums'] = {units: {}, kr: {}, total: 0, allUnits: 0, purchases: 0};
   for (const p of purchases) {
     sums.purchases += p.n ?? 1;
     const day = dayOf(p), name = labels.get(productKey(p.productName)) ?? p.productName;
-    const row = byUser.get(p.userId) ?? {userId: p.userId, name: p.userName, room: '', total: 0, units: {}, kr: {}, at: day};
+    const row = byUser.get(p.userId) ?? {userId: p.userId, name: p.userName, room: '', total: 0, units: {}, kr: {}, at: day, parties: new Set<string>()};
+    if (p.party && p.partyTitle) {
+      row.parties.add(p.partyTitle);
+    }
     // A resident who changed name or room shows as they were last.
     if (!byUser.has(p.userId) || day >= row.at) {
       row.name = p.userName;
@@ -80,7 +86,7 @@ export function accounts(purchases: Bought[]): Accounts {
   }
   const rows: AccountRow[] = [...byUser.values()].map(r => ({
     userId: r.userId, name: r.name, room: r.room, total: round(r.total), units: r.units,
-    kr: Object.fromEntries(Object.entries(r.kr).map(([k, v]) => [k, round(v)])),
+    kr: Object.fromEntries(Object.entries(r.kr).map(([k, v]) => [k, round(v)])), parties: [...r.parties].sort((a, b) => a.localeCompare(b, 'da')),
   }));
   sums.total = round(sums.total);
   sums.kr = Object.fromEntries(Object.entries(sums.kr).map(([k, v]) => [k, round(v)]));
@@ -91,16 +97,21 @@ export function accounts(purchases: Bought[]): Accounts {
 // per Danish day ("2026-10-01") and resident id, the name and room on their first purchase that
 // day and per product name [units, kroner, purchases]. Complete from the day `since`, up to and
 // including the purchase at `through`; purchases taken back up to `removedThrough` are left out.
+type SummaryLines = Record<string, [number, number, number]>;
 export interface AccountsMonth {
-  days: Record<string, Record<string, {n: string | null, r: string, p: Record<string, [number, number, number]>}>>;
+  // `f`: of those, party guests' purchases, per "party|guest" (ops/lib/accounts-summary.js).
+  days: Record<string, Record<string, {n: string | null, r: string, p: SummaryLines, f?: Record<string, {t: string, p: SummaryLines}>}>>;
   since: string;
   through: Timestamp;
   removedThrough: Timestamp;
 }
 
-// A purchase taken back, as the app notes it in kitchens/{kid}/removed/{purchaseId}.
+// A purchase taken back, as the app notes it in kitchens/{kid}/removed/{purchaseId}. A guest's has
+// the party and the guest.
 export interface Removed {
   userId: string;
+  party?: string;
+  guest?: string;
   productName: string | null;
   amount: number;
   price: number | null;
@@ -119,7 +130,8 @@ export function monthsOf(from: Date, to: Date): string[] {
 
 // The period from the summary's days, less what was taken back since the summary was made, plus
 // the purchases after `through`: the same accounts as from every purchase in the period. One line
-// per resident, product and day, so the export can list the days.
+// per resident, product and day, so the export can list the days, and party guests' purchases on
+// lines of their own, with the party and the guest, so the export can list the parties.
 // Timestamps compare by valueOf(), which keeps Firestore's microseconds.
 export function fromSummary(months: AccountsMonth[], from: Date, to: Date, after: Bought[], removed: Removed[]): Bought[] {
   const first = dayName(from), last = dayName(to);
@@ -131,13 +143,30 @@ export function fromSummary(months: AccountsMonth[], from: Date, to: Date, after
         continue;
       }
       for (const [userId, u] of Object.entries(m.days[day])) {
-        for (const [productName, [units, kr, n]] of Object.entries(u.p)) {
-          const key = `${userId}\n${productName}\n${day}`;
-          const line = lines.get(key) ?? {userId, userName: u.n ?? '', userRoom: u.r, productName, amount: 0, price: 0, n: 0, day};
+        const add = (productName: string, [units, kr, n]: [number, number, number], party?: {party: string, guest: string, partyTitle: string}) => {
+          const key = `${userId}\n${productName}\n${day}\n${party ? `${party.party}|${party.guest}` : ''}`;
+          const line = lines.get(key) ?? {userId, userName: u.n ?? '', userRoom: u.r, productName, amount: 0, price: 0, n: 0, day, ...party};
           line.amount += units;
           line.price += kr;
           line.n += n;
           lines.set(key, line);
+        };
+        // The guests' part of each total on lines of their own, and the rest as the resident's.
+        const rest = Object.fromEntries(Object.entries(u.p).map(([name, l]) => [name, [...l] as [number, number, number]]));
+        for (const [key, f] of Object.entries(u.f ?? {})) {
+          const [party, guest] = key.split('|');
+          for (const [productName, l] of Object.entries(f.p)) {
+            add(productName, l, {party, guest, partyTitle: f.t});
+            const r = rest[productName];
+            if (r) {
+              r[0] -= l[0];
+              r[1] -= l[1];
+              r[2] -= l[2];
+            }
+          }
+        }
+        for (const [productName, l] of Object.entries(rest)) {
+          add(productName, l);
         }
       }
     }
@@ -148,7 +177,9 @@ export function fromSummary(months: AccountsMonth[], from: Date, to: Date, after
       continue;
     }
     // The line of that day; failing that (a day told apart differently), any of that resident and product.
-    const line = lines.get(`${r.userId}\n${r.productName}\n${day}`)
+    const party = r.party && r.guest ? `${r.party}|${r.guest}` : '';
+    const line = lines.get(`${r.userId}\n${r.productName}\n${day}\n${party}`)
+      ?? [...lines.values()].find(l => l.userId === r.userId && l.productName === r.productName && (l.party && l.guest ? `${l.party}|${l.guest}` : '') === party && l.n > 0)
       ?? [...lines.values()].find(l => l.userId === r.userId && l.productName === r.productName && l.n > 0);
     if (line) {
       line.amount -= Number(r.amount) || 0;
@@ -333,6 +364,44 @@ export function dayTable(purchases: Bought[], rows: AccountRow[], t: (key: strin
     rows: sorted.map(l => [date(l.day), l.row.name, l.row.room, l.product, l.units, round(l.kr)]),
     footer: [t('ACCOUNTING_SUM'), '', '', '', sorted.reduce((s, l) => s + l.units, 0), round(sorted.reduce((s, l) => s + l.kr, 0))],
     kr: [false, false, false, false, false, true],
+  };
+}
+
+// The parties at which guests bought on residents' bills: per party and host, the day it started,
+// how many guests, and what they bought. From the purchases, so it holds after a party is deleted.
+// Only the hosts among the rows (the residents shown).
+export function partyTable(purchases: Bought[], rows: AccountRow[], t: (key: string) => string): Table {
+  const who = new Map(rows.map(r => [r.userId, r]));
+  const lines = new Map<string, {day: string, title: string, row: AccountRow, guests: Set<string>, units: number, kr: number}>();
+  for (const p of purchases) {
+    const row = who.get(p.userId);
+    if (!row || !p.party) {
+      continue;
+    }
+    const key = `${p.party}\n${p.userId}`, day = dayOf(p);
+    const line = lines.get(key) ?? {day, title: p.partyTitle ?? '', row, guests: new Set<string>(), units: 0, kr: 0};
+    if (day && (!line.day || day < line.day)) {
+      line.day = day;
+    }
+    if (p.guest) {
+      line.guests.add(p.guest);
+    }
+    line.units += Number(p.amount) || 0;
+    line.kr += Number(p.price) || 0;
+    lines.set(key, line);
+  }
+  const sorted = [...lines.values()].filter(l => l.units || l.kr).sort((a, b) => a.day.localeCompare(b.day) || a.title.localeCompare(b.title, 'da')
+    || a.row.room.localeCompare(b.row.room, 'da', {numeric: true}) || a.row.name.localeCompare(b.row.name, 'da'));
+  const date = (day: string) => {
+    const [y, m, d] = day.split('-').map(Number);
+    return day ? new Date(Date.UTC(y, m - 1, d)) : null;
+  };
+  return {
+    header: [t('ACCOUNTING_COL_DATE'), t('ACCOUNTING_COL_PARTY'), t('NAME'), t('ROOM'), t('ACCOUNTING_COL_GUESTS'), t('ACCOUNTING_COL_UNITS'), t('ACCOUNTING_COL_AMOUNT')],
+    rows: sorted.map(l => [date(l.day), l.title, l.row.name, l.row.room, l.guests.size, l.units, round(l.kr)]),
+    footer: [t('ACCOUNTING_SUM'), '', '', '', sorted.reduce((s, l) => s + l.guests.size, 0), sorted.reduce((s, l) => s + l.units, 0),
+      round(sorted.reduce((s, l) => s + l.kr, 0))],
+    kr: [false, false, false, false, false, false, true],
   };
 }
 
