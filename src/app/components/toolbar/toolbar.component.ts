@@ -1,4 +1,5 @@
 import {Component, computed, inject} from '@angular/core';
+import {NgTemplateOutlet} from '@angular/common';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {Router, RouterLink} from '@angular/router';
 import {distinctUntilChanged, map, of, switchMap} from 'rxjs';
@@ -22,15 +23,16 @@ import {Language, TranslateService} from '../../services/translate.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {UsageService} from '../../services/usage.service';
 import {UnlockDialogComponent, openLock} from './lock';
+import {ToolbarActions} from '../../services/toolbar-actions.service';
 
 // M3 top app bar: navigation icon, the kitchen as the title, and one account button on the right
 // that holds the kitchen, the login, theme, language and log out. A bell next to it while
 // something is waiting (a message or news from Toke, an invitation, challenge or high-five on
 // Kollegiet), opening a list of them. Next to the title, the badges and high-fives the kitchen has
-// been given on Kollegiet, worn like pins.
+// been given on Kollegiet, worn like pins. Before the bell, the page's own actions (ToolbarActions).
 @Component({
   selector: 'app-toolbar',
-  imports: [MatBadgeModule, MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule, MatToolbarModule, MatTooltipModule, RouterLink, TranslatePipe],
+  imports: [NgTemplateOutlet, MatBadgeModule, MatButtonModule, MatDividerModule, MatIconModule, MatMenuModule, MatToolbarModule, MatTooltipModule, RouterLink, TranslatePipe],
   templateUrl: './toolbar.component.html',
   styleUrl: './toolbar.component.scss',
 })
@@ -38,6 +40,7 @@ export class ToolbarComponent {
   protected readonly usage = inject(UsageService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly pageActions = inject(ToolbarActions).template;
   private readonly dialog = inject(MatDialog);
   private readonly kitchens = inject(KitchenService);
   protected readonly sidenav = inject(SidenavService);

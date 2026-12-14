@@ -27,6 +27,9 @@
     }
   }
   <span class="fill-space"></span>
+  @if (pageActions(); as actions) {
+    <span class="page-actions"><ng-container *ngTemplateOutlet="actions" /></span>
+  }
   @if (locked()) {
     <!-- Locked to buying: says so, and opens with the login's password. -->
     <button mat-stroked-button class="lock-chip" (click)="unlock()" [matTooltip]="'LOCK_OPEN_TITLE' | translate">
