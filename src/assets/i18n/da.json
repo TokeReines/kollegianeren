@@ -1054,5 +1054,11 @@
   "MOBILEPAY_LABEL": "Betaling til MobilePay",
   "MOBILEPAY_NONE": "Intet nummer endnu",
   "MOBILEPAY_SET": "Sæt nummer",
-  "ACCOUNTING_OF": "af"
+  "ACCOUNTING_OF": "af",
+  "LOCK": "Lås til køb",
+  "LOCK_ON": "Låst til køb",
+  "LOCK_OPEN": "Lås op",
+  "LOCK_OPEN_TITLE": "Lås op",
+  "LOCK_OPEN_TEXT": "Skærmen er låst, så den kun kan bruges til at købe. Skriv koden til dette login for at låse op.",
+  "PARTY_LOCK_HINT": "Står skærmen fremme til festen? Lås den, så gæsterne kun kan købe."
 }

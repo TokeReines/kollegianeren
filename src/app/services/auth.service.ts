@@ -1,4 +1,4 @@
-import {Injectable, computed} from '@angular/core';
+import {Injectable, computed, signal} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {Observable, catchError, combineLatest, filter, from, map, of, shareReplay, distinctUntilChanged, switchMap} from 'rxjs';
 import {
@@ -8,6 +8,7 @@ import {
 import {doc} from 'firebase/firestore';
 import {getDoc, onSnapshot} from '../read-meter';
 import {auth, db, watchDoc} from '../firebase';
+import {lockedFor} from '../interfaces/lock';
 
 export type Role = 'owner' | 'treasurer' | 'tablet';
 
@@ -18,6 +19,8 @@ export interface Membership {
 }
 
 const CACHE_KEY = 'kollegianeren.membership';
+// The uid of the login this device is locked to buying for, if it is (see lock()).
+const LOCK_KEY = 'kollegianeren.locked';
 
 @Injectable({providedIn: 'root'})
 export class AuthService {
@@ -63,9 +66,17 @@ export class AuthService {
   readonly user = toSignal(this.user$, {initialValue: null});
   readonly membership = toSignal(this.membership$, {initialValue: null});
   readonly role = computed(() => this.membership()?.role ?? null);
+
+  // "Lås til køb": an owner's or treasurer's login on a screen everyone uses, at a party say, acts as
+  // a tablet login until the login's password is typed again. Kept on the device, so a reload does
+  // not open it. It guards the app's screens only; the rules still let the login do what it may,
+  // which is why a shared screen is best given a tablet login of its own.
+  private readonly lockedUid = signal(readStored(LOCK_KEY));
+  readonly locked = computed(() => lockedFor(this.lockedUid(), this.user()?.uid));
+
   // Owners and treasurers manage products, residents, accounts and logins; tablets only buy. Only
   // in a kitchen that exists: the maker, or a login whose invite failed, has none to manage.
-  readonly canManage = computed(() => this.hasKitchen() && !!this.role() && this.role() !== 'tablet');
+  readonly canManage = computed(() => this.hasKitchen() && !!this.role() && this.role() !== 'tablet' && !this.locked());
 
   // The signed-in kitchen's id right now, for writes triggered by the user.
   get currentKitchenId(): string {
@@ -109,7 +120,28 @@ export class AuthService {
     await verifyBeforeUpdateEmail(user, newEmail);
   }
 
+  lock() {
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      writeStored(LOCK_KEY, uid);
+      this.lockedUid.set(uid);
+    }
+  }
+
+  // Opens the lock with the login's password, checked by Firebase (online only).
+  async unlock(password: string) {
+    const user = auth.currentUser;
+    if (!user?.email) {
+      throw new Error('Not signed in');
+    }
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+    writeStored(LOCK_KEY, null);
+    this.lockedUid.set(null);
+  }
+
   logout() {
+    writeStored(LOCK_KEY, null);
+    this.lockedUid.set(null);
     try {
       localStorage.removeItem(CACHE_KEY);
     } catch {
@@ -141,6 +173,26 @@ function watchMembership(uid: string): Observable<Membership> {
       }
     });
   });
+}
+
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string | null) {
+  try {
+    if (value === null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, value);
+    }
+  } catch {
+    // Storage unavailable: the lock lasts until the page is reloaded.
+  }
 }
 
 function readCache(uid: string): Membership | null {

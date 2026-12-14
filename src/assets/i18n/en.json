@@ -1054,5 +1054,11 @@
   "MOBILEPAY_LABEL": "Payment to MobilePay",
   "MOBILEPAY_NONE": "No number yet",
   "MOBILEPAY_SET": "Set number",
-  "ACCOUNTING_OF": "of"
+  "ACCOUNTING_OF": "of",
+  "LOCK": "Lock to buying",
+  "LOCK_ON": "Locked to buying",
+  "LOCK_OPEN": "Unlock",
+  "LOCK_OPEN_TITLE": "Unlock",
+  "LOCK_OPEN_TEXT": "The screen is locked so it can only be used to buy. Type the password of this login to unlock it.",
+  "PARTY_LOCK_HINT": "Is the screen out at the party? Lock it so the guests can only buy."
 }

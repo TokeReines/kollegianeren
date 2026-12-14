@@ -3,6 +3,7 @@ import {accounts, matchesSearch, periodEnded, periodRange, sumRows, toCsv, toTab
 import {isBillLine} from './interfaces/meal';
 import {authErrorKey, errorKey, resetLooksSent} from './interfaces/errors';
 import {canTakeBack} from './interfaces/purchase';
+import {lockedFor} from './interfaces/lock';
 import {parseDanishDate} from './date-adapter';
 import {notBlank} from './validators';
 import {FormControl} from '@angular/forms';
@@ -464,5 +465,12 @@ describe('everyday fixes', () => {
     expect(parseDanishDate('31.2.2026')?.getTime()).toBeNaN();
     expect(parseDanishDate('2026-11-20')).toBeUndefined();
     expect(parseDanishDate('i går')).toBeUndefined();
+  });
+
+  it('locks a screen to buying for the login that locked it only', () => {
+    expect(lockedFor('abc', 'abc')).toBe(true);
+    expect(lockedFor('abc', 'xyz')).toBe(false);
+    expect(lockedFor(null, 'abc')).toBe(false);
+    expect(lockedFor('abc', null)).toBe(false);
   });
 });

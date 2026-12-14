@@ -12,6 +12,8 @@ import {millis} from '../../time';
 import {TranslatePipe} from '../../translate.pipe';
 import {AccountingService} from '../accounting/accounting.service';
 import {MobilePayComponent} from '../accounting/mobilepay.component';
+import {AuthService} from '../../services/auth.service';
+import {lockToBuying} from '../toolbar/lock';
 import {PartyCardComponent} from './party-card.component';
 import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-dialogs';
 
@@ -27,6 +29,14 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
       <p class="hint">{{ "PARTY_PANEL_INTRO" | translate }}</p>
       <!-- Where the guests pay: the kitchen's number, changed right here by the treasurer. -->
       <app-mobilepay class="pay" />
+      @if (manage()) {
+        <!-- A manager's login on the screen the guests use: offer to lock it to buying. -->
+        <div class="lock">
+          <mat-icon>lock</mat-icon>
+          <span>{{ "PARTY_LOCK_HINT" | translate }}</span>
+          <button mat-button type="button" (click)="lock()">{{ "LOCK" | translate }}</button>
+        </div>
+      }
       <div class="list">
         @for (p of parties(); track p.id) {
           <app-party-card [party]="p" [mobilePay]="mobilePay()" />
@@ -44,6 +54,9 @@ import {PartyDialogComponent, PartyDialogData, PartyDialogResult} from './party-
     .hint { color: var(--mat-sys-on-surface-variant); margin: 0 0 12px; }
     .hint b { color: var(--mat-sys-on-surface); white-space: nowrap; }
     .pay { margin-bottom: 12px; }
+    .lock { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 4px 4px 4px 12px; border-radius: 12px;
+      border: 1px solid var(--mat-sys-outline-variant); color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); }
+    .lock span { flex: 1; }
     .none { padding: 16px 0; }
     .list { display: flex; flex-direction: column; gap: 12px; }
   `,
@@ -53,6 +66,9 @@ export class PartyPanelComponent {
   private readonly dialog = inject(MatDialog);
   private readonly notify = inject(Notify);
   private readonly ref = inject(MatDialogRef<PartyPanelComponent>);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  protected readonly manage = this.auth.canManage;
 
   // Off to Regnskab (the MobilePay number) or anywhere else: the panel goes with it.
   constructor() {
@@ -66,6 +82,10 @@ export class PartyPanelComponent {
     const order = {live: 0, upcoming: 1, ended: 2};
     return [...this.party.parties()].sort((a, b) => order[partyState(a, now)] - order[partyState(b, now)] || millis(b.to) - millis(a.to));
   });
+
+  protected lock() {
+    lockToBuying(this.auth, this.router);
+  }
 
   protected start() {
     this.dialog.open<PartyDialogComponent, PartyDialogData, PartyDialogResult>(PartyDialogComponent, {width: '560px', maxWidth: '94vw', data: {}})

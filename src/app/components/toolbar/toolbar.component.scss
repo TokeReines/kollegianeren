@@ -112,3 +112,19 @@
   height: 48px;
   color: var(--mat-sys-tertiary);
 }
+
+// "Låst til køb": plain to see, so nobody wonders where the menu went.
+.lock-chip {
+  margin-right: 4px;
+  color: var(--mat-sys-tertiary);
+  border-color: var(--mat-sys-tertiary);
+
+  @media (max-width: 599px) {
+    min-width: 0;
+    padding: 0 12px;
+
+    .lock-text {
+      display: none;
+    }
+  }
+}

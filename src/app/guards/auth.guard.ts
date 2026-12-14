@@ -13,13 +13,14 @@ export const authGuard: CanActivateFn = () => {
   );
 };
 
-// Management pages; a tablet login, or one with no kitchen (the maker's), is sent to the buy page.
-// The rules enforce it regardless.
+// Management pages; a tablet login, one with no kitchen (the maker's), or a screen locked to buying
+// is sent to the buy page. The rules enforce the first two regardless.
 export const manageGuard: CanActivateFn = () => {
   const router = inject(Router);
-  return inject(AuthService).kitchen$.pipe(
+  const auth = inject(AuthService);
+  return auth.kitchen$.pipe(
     take(1),
-    map(m => m && m.role !== 'tablet' ? true : router.createUrlTree(['/'])),
+    map(m => m && m.role !== 'tablet' && !auth.locked() ? true : router.createUrlTree(['/'])),
   );
 };
 
