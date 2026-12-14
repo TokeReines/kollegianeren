@@ -14,7 +14,7 @@ import {inviteLink, isOpen, newCode} from './interfaces/invite';
 import {newestFirst, toThreads} from './interfaces/message';
 import {byName, fitsStock, isLowStock, lacksBeer, lastMonths, margin, monthKey, shrinkByMonth, shrinkByProduct, shrinkCount, stockLeft, tracksStock} from './interfaces/product';
 import {byRoom} from './interfaces/user';
-import {KitchenStats, lastActive, summarise as summariseKitchens, trend} from './interfaces/admin-stats';
+import {AdminProduct, KitchenStats, lastActive, lockedScreens, stockStatus, summarise as summariseKitchens, trend} from './interfaces/admin-stats';
 import {computeFoodStats} from './components/stats/food-stats';
 import {Meal, MealTag, atTime, closeHours, closeHoursFor, dayKey, isoWeek, newMeal, signupOpen, weekDays, weekStart} from './interfaces/meal';
 import {byMonth, isDueForAnonymising, summarise} from './services/residency';
@@ -193,13 +193,42 @@ describe('admin overview', () => {
 
   it('sums the kitchens, and compares the week with the one before', () => {
     const s = summariseKitchens([k('Ny2', 120, 100, 'new', 2, 1), k('Ny7', 80, 100, 'old'), k('Gl3', 0, 0, 'old')]);
-    expect(s).toEqual({kitchens: 3, inUse: 2, onNewApp: 1, purchases7: 200, purchasesTrend: 0, meals30: 2, eaters30: 16, foodClubKitchens: 1});
+    expect(s).toEqual({kitchens: 3, inUse: 2, onNewApp: 1, purchases7: 200, purchasesTrend: 0, meals30: 2, eaters30: 16, foodClubKitchens: 1,
+      partiesLive: 0, lockedScreens: 0, stockKitchens: 0, stockLowKitchens: 0});
     expect(trend(120, 100)).toBe(20);
     expect(trend(5, 0)).toBeNull();
   });
 
   it('a kitchen was last active at its last login or purchase, whichever is later', () => {
     expect(lastActive(k('Ny2', 1, 1, null))).toBe(at(2026, 9, 30, 20).toMillis());
+  });
+
+  const product = (stock: number | null, extra: Partial<AdminProduct> = {}): AdminProduct =>
+    ({name: 'Øl', price: 10, retailPrice: 6, stock, sold: 0, active: true, ...extra});
+
+  it('sums the stock a kitchen follows: low, sold out and this month\'s svind against the last', () => {
+    const now = new Date(2026, 11, 14);
+    expect(stockStatus([product(null)], now)).toBeNull();
+    const st = stockStatus([
+      product(40, {shrink: {'2026-12': -2, '2026-11': -5}}),
+      product(3),
+      product(5, {lowStock: 2}),
+      product(0, {retailPrice: null, shrink: {'2026-12': -1}}),
+      product(12, {active: false}),
+    ], now);
+    expect(st).toEqual({tracked: 4, low: 1, soldOut: 1, trackedOff: 1, shrink: {units: -3, kr: -22}, shrinkPrev: {units: -5, kr: -30}});
+  });
+
+  it('counts the screens locked to buying over all logins, oldest first, and what is on now', () => {
+    const t = (ms: number) => Timestamp.fromMillis(ms);
+    const ny2 = {...k('Ny2', 1, 1, null), logins: [
+      {role: 'owner', created: null, lastActive: null, locked: [t(300)]},
+      {role: 'treasurer', created: null, lastActive: null, locked: [t(100), t(200)]},
+      {role: 'tablet', created: null, lastActive: null},
+    ], products: [product(2)], parties: {total: 3, live: 1, last30: 2, guests30: 9, units30: 30, kr30: 300, owedGuests: 2, owedKr: 40}};
+    expect(lockedScreens(ny2).map(x => x.toMillis())).toEqual([100, 200, 300]);
+    const s = summariseKitchens([ny2, k('Ny7', 1, 1, null)]);
+    expect([s.partiesLive, s.lockedScreens, s.stockKitchens, s.stockLowKitchens]).toEqual([1, 3, 1, 1]);
   });
 });
 

@@ -653,6 +653,18 @@ test('app versions: a login reports its own build, nothing else', async () => {
   await assertFails(deleteDoc(mine));
 });
 
+test('app versions: a login reports the screens it has locked, on their own', async () => {
+  const mine = doc(asKitchen(A), 'kitchens', A, 'appVersions', A);
+  // A lock before any build was reported (ng serve has none), then one with it, then gone.
+  await assertSucceeds(setDoc(mine, { locks: { abc123: Timestamp.now() } }, { merge: true }));
+  await assertSucceeds(setDoc(mine, { build: 'PJ72EFS3', loadedAt: serverTimestamp(), locks: { def456: Timestamp.now() } }, { merge: true }));
+  await assertSucceeds(setDoc(mine, { locks: { abc123: deleteField() } }, { merge: true }));
+  await assertFails(setDoc(mine, { locks: 'yes' }, { merge: true }));
+  const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`l${i}`, Timestamp.now()]));
+  await assertFails(setDoc(mine, { locks: many }, { merge: true }));
+  await assertFails(setDoc(doc(asKitchen(A), 'kitchens', A, 'appVersions', 'someoneElse'), { locks: { abc123: Timestamp.now() } }, { merge: true }));
+});
+
 test('seen: a kitchen stamps Aktuelt and Forslag apart and closes notices one by one', async () => {
   const mine = doc(asKitchen(A), 'seen', A);
   await assertSucceeds(setDoc(mine, { aktueltAt: serverTimestamp() }, { merge: true }));

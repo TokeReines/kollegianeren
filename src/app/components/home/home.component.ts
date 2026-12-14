@@ -29,7 +29,7 @@ export class HomeComponent {
     const authService = inject(AuthService);
     authService.kitchen$.pipe(takeUntilDestroyed()).subscribe(m => {
       if (m && !authService.user()?.isAnonymous) {
-        this.appUpdate.reportVersion(m.kitchenId, m.uid);
+        this.appUpdate.reportVersion(m.kitchenId, m.uid, authService.lockReport(m.uid));
       }
     });
     // Locked in another tab: as when locking here (LockDialogComponent), close what is open and go to the buy page.

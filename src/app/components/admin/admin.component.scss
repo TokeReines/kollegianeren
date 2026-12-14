@@ -185,6 +185,32 @@ td {
     color: var(--mat-sys-on-surface-variant);
   }
 
+  // Screens locked to buying, and stock that is low or sold out.
+  .locked,
+  .warn {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 6px;
+    font: var(--mat-sys-label-medium);
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .warn {
+    color: var(--mat-sys-error);
+  }
+
+  // A party on now.
+  .live-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--mat-sys-error);
+    vertical-align: middle;
+  }
+
   .chev {
     width: 32px;
     color: var(--mat-sys-on-surface-variant);
@@ -201,6 +227,14 @@ td {
   &.new {
     background: var(--mat-sys-primary-container);
     color: var(--mat-sys-on-primary-container);
+  }
+
+  &.lock {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--mat-sys-tertiary-container);
+    color: var(--mat-sys-on-tertiary-container);
   }
 }
 
@@ -251,6 +285,11 @@ td {
   td,
   th {
     padding: 4px 10px;
+  }
+
+  .low {
+    color: var(--mat-sys-error);
+    font-weight: 600;
   }
 
   .off {
