@@ -380,3 +380,24 @@ h2 {
     margin-left: 4px;
   }
 }
+
+// Svind: missing in the error colour, more than the stock said in a calm one.
+.hbars.shrink {
+  .fill {
+    background: var(--mat-sys-error);
+  }
+
+  .extra .fill {
+    background: var(--mat-sys-tertiary);
+  }
+}
+
+.shrink-intro {
+  margin-top: 0;
+}
+
+h3 {
+  margin: 20px 0 8px;
+  font: var(--mat-sys-title-small);
+  color: var(--mat-sys-on-surface-variant);
+}

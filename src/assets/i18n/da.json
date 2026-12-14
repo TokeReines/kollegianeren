@@ -1075,5 +1075,21 @@
   "USAGE_DO_PARTY_COPY": "Fest kopieret som tekst",
   "USAGE_DO_PARTY_DELETE": "Fest slettet",
   "PARTY_ON_BILL": "på {room}'s regning",
-  "PARTY_GUESTS_ON_BILL": "Gæster på værtens regning"
+  "PARTY_GUESTS_ON_BILL": "Gæster på værtens regning",
+  "PRODUCTS_SHRINK": "Svind",
+  "PRODUCTS_STOCK_FIX_RULE": "Retter I lageret, tæller forskellen som svind under Statistik.",
+  "PRODUCTS_COUNT": "Optælling",
+  "PRODUCTS_COUNT_INTRO": "Gå køleskabet og lageret igennem, og skriv, hvor mange der er af hver vare. Lad feltet stå tomt for varer, I ikke har talt. Forskellen fra lageret bliver svind under Statistik. Køb imens tæller ikke som svind.",
+  "PRODUCTS_COUNTED": "Talt",
+  "PRODUCTS_COUNT_PRODUCTS": "varer talt",
+  "PRODUCTS_COUNT_SAVE": "Gem optælling",
+  "PRODUCTS_COUNT_SAVED": "Optællingen er gemt.",
+  "PRODUCTS_COUNT_DISCARD": "Kassér optællingen?",
+  "PRODUCTS_COUNT_DISCARD_OK": "Kassér",
+  "STATS_SHRINK": "Svind",
+  "STATS_SHRINK_INTRO": "Det, optællinger af lageret har fundet manglende, til indkøbspris.",
+  "STATS_SHRINK_TOTAL": "De seneste 6 måneder:",
+  "STATS_SHRINK_PRODUCTS": "Varer med mest svind",
+  "STATS_MONTH": "Måned",
+  "PRODUCTS_COUNT_PRODUCT": "vare talt"
 }

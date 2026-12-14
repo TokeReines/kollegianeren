@@ -1,7 +1,8 @@
 import {Injectable, inject} from '@angular/core';
-import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where} from 'firebase/firestore';
+import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where, writeBatch} from 'firebase/firestore';
 import {Observable} from 'rxjs';
-import {EditableProduct, Product, ProductFields, tidyProductName} from '../interfaces/product';
+import {db} from '../firebase';
+import {EditableProduct, Product, ProductFields, monthKey, tidyProductName} from '../interfaces/product';
 import {AuthService} from './auth.service';
 import {kitchenCollection, watchInKitchen} from './kitchen-data';
 import {UsageService} from './usage.service';
@@ -53,6 +54,25 @@ export class ProductService {
     return updateDoc(doc(this.products(), productId), {stock: increment(delta)});
   }
 
+  // Counted stock ("Ret lager", Optælling): each product moves by what was counted minus the stock
+  // seen when it was counted, so a sale made meanwhile is not undone. The difference is that month's
+  // svind (Product.shrink). One batch, so a count goes in whole or not at all.
+  count(counts: {product: Pick<Product, 'id'>, seen: number, counted: number}[]) {
+    const moved = counts.filter(c => c.counted !== c.seen);
+    if (!moved.length) {
+      return Promise.resolve();
+    }
+    this.usage.act('stock');
+    const month = `shrink.${monthKey(new Date())}`;
+    const batch = writeBatch(db);
+    for (const c of moved) {
+      const delta = c.counted - c.seen;
+      batch.update(doc(this.products(), c.product.id), {stock: increment(delta), [month]: increment(delta)});
+    }
+    return batch.commit();
+  }
+
+  // Starts following the stock (a number) or stops (null). Counting a followed stock is count().
   setStock(productId: string, stock: number | null) {
     this.usage.act('stock');
     return updateDoc(doc(this.products(), productId), {stock});

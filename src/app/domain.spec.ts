@@ -12,7 +12,7 @@ import {AVATAR_BACKGROUNDS, avatarBackground, initials, tone} from './components
 import {kitchenKey} from './interfaces/kitchen';
 import {inviteLink, isOpen, newCode} from './interfaces/invite';
 import {newestFirst, toThreads} from './interfaces/message';
-import {byName, fitsStock, isLowStock, lacksBeer, margin, stockLeft, tracksStock} from './interfaces/product';
+import {byName, fitsStock, isLowStock, lacksBeer, lastMonths, margin, monthKey, shrinkByMonth, shrinkByProduct, shrinkCount, stockLeft, tracksStock} from './interfaces/product';
 import {byRoom} from './interfaces/user';
 import {KitchenStats, lastActive, summarise as summariseKitchens, trend} from './interfaces/admin-stats';
 import {computeFoodStats} from './components/stats/food-stats';
@@ -51,6 +51,40 @@ describe('products', () => {
     expect(stockLeft({stock: -3})).toBe(0);
     expect(stockLeft({stock: null})).toBeNull();
     expect(stockLeft({})).toBeNull();
+  });
+
+  it('names months the way svind is kept, and counts back across a new year', () => {
+    expect(monthKey(new Date(2026, 0, 31, 23, 59))).toBe('2026-01');
+    expect(lastMonths(new Date(2027, 1, 15), 4)).toEqual(['2026-11', '2026-12', '2027-01', '2027-02']);
+  });
+
+  it('adds up svind per month and per product, at cost price, most missing first', () => {
+    const beer = {id: 'b', name: 'Øl', price: 7, retailPrice: 4, shrink: {'2026-11': -10, '2026-12': -2}};
+    const cola = {id: 'c', name: 'Cola', price: 6, retailPrice: null, shrink: {'2026-12': 3}};
+    const water = {id: 'w', name: 'Vand', price: 5, retailPrice: 2};
+    const months = ['2026-11', '2026-12'];
+    expect(shrinkByMonth([beer, cola, water], months)).toEqual([
+      {month: '2026-11', units: -10, kr: -40},
+      {month: '2026-12', units: 1, kr: 10},
+    ]);
+    expect(shrinkByProduct([beer, cola, water], months)).toEqual([
+      {id: 'b', name: 'Øl', units: -12, kr: -48},
+      {id: 'c', name: 'Cola', units: 3, kr: 18},
+    ]);
+    expect(shrinkByProduct([beer], ['2026-10'])).toEqual([]);
+  });
+
+  it('an Optælling counts against the stock seen when it was typed, and only whole numbers on followed stock', () => {
+    const beer = {id: 'b', stock: 18, price: 7, retailPrice: 4};
+    const cola = {id: 'c', stock: 5, price: 6, retailPrice: null};
+    const juice = {id: 'j', stock: null, price: 5, retailPrice: 2};
+    // The beer was at 20 when counted; two have been sold since, and stay sold.
+    const result = shrinkCount([beer, cola, juice], {b: {raw: '17', seen: 20}, c: {raw: ' 6 ', seen: 5}, j: {raw: '3', seen: 0}});
+    expect(result.rows.map(r => [r.product.id, r.counted, r.delta])).toEqual([['b', 17, -3], ['c', 6, 1]]);
+    expect(result.units).toBe(-2);
+    expect(result.kr).toBe(-6);
+    expect(shrinkCount([beer], {b: {raw: '1,5', seen: 20}}).rows).toEqual([]);
+    expect(shrinkCount([beer], {b: {raw: '', seen: 20}}).rows).toEqual([]);
   });
 
   it('a sale fits what is left: amount times buyers, never beyond, anything without stock', () => {
