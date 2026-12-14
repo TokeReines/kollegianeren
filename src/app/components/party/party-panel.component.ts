@@ -1,4 +1,4 @@
-import {Component, computed, inject} from '@angular/core';
+import {Component, DestroyRef, computed, inject} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {filter} from 'rxjs';
 import {MatDialog, MatDialogModule, MatDialogRef} from '@angular/material/dialog';
@@ -86,6 +86,8 @@ export class PartyPanelComponent {
 
   // Off anywhere else: the panel goes with it.
   constructor() {
+    // The earlier parties' listener closes with the panel, or a tablet keeps it open for days.
+    inject(DestroyRef).onDestroy(() => this.party.showEarlier.set(false));
     inject(Router).events.pipe(filter(e => e instanceof NavigationStart), takeUntilDestroyed()).subscribe(() => this.ref.close());
   }
 

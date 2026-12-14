@@ -7,6 +7,7 @@ import {MatCheckboxModule} from '@angular/material/checkbox';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {User, UserFields} from '../../interfaces/user';
+import {UserService} from '../../services/user.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {ImagePickerComponent} from '../shared/image-picker.component';
 import {notBlank} from '../../validators';
@@ -29,7 +30,7 @@ import {notBlank} from '../../validators';
           <input matInput formControlName="room" maxlength="10" autocomplete="off">
         </mat-form-field>
       </div>
-      <app-image-picker kind="resident" [name]="name()" [seed]="resident?.id" [(image)]="image" [(clId)]="clId" />
+      <app-image-picker kind="resident" [name]="name()" [seed]="id" [(image)]="image" [(clId)]="clId" />
       <mat-checkbox formControlName="active">{{ "ACTIVE" | translate }}</mat-checkbox>
     </form>
     <mat-dialog-actions align="end">
@@ -44,7 +45,9 @@ import {notBlank} from '../../validators';
 })
 export class ResidentDialogComponent {
   protected readonly resident = inject<User | null>(MAT_DIALOG_DATA);
-  private readonly ref = inject<MatDialogRef<ResidentDialogComponent, UserFields>>(MatDialogRef);
+  private readonly ref = inject<MatDialogRef<ResidentDialogComponent, UserFields & {id?: string}>>(MatDialogRef);
+  // A new resident gets their id now, so the face drawn here is the one they keep (not one per letter typed).
+  protected readonly id = this.resident?.id ?? inject(UserService).newId();
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: [this.resident?.name ?? '', [Validators.required, notBlank, Validators.maxLength(60)]],
     room: [this.resident?.room ?? '', [Validators.maxLength(10)]],
@@ -60,6 +63,6 @@ export class ResidentDialogComponent {
       return;
     }
     const {name, room, active} = this.form.getRawValue();
-    this.ref.close({name: name.trim(), room: room.trim(), active, image: this.image(), clId: this.clId()});
+    this.ref.close({name: name.trim(), room: room.trim(), active, image: this.image(), clId: this.clId(), ...(this.resident ? {} : {id: this.id})});
   }
 }

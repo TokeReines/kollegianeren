@@ -1,6 +1,6 @@
 import {Component, computed, input, output} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
-import {Party} from '../../interfaces/party';
+import {PARTY_GUESTS_MAX, Party} from '../../interfaces/party';
 import {TranslatePipe} from '../../translate.pipe';
 
 // A party that is on, as a strip above the buy page: its name and how many guests.
@@ -15,10 +15,12 @@ import {TranslatePipe} from '../../translate.pipe';
       <b>{{ party().title }}</b>
       <span class="live">{{ "KOL_STATE_live" | translate }}</span>
       <span class="hint">{{ count() }} {{ (count() === 1 ? "PARTY_GUEST_ONE" : "PARTY_GUEST_MANY") | translate }}</span>
+      @if (count() < guestsMax) {
       <button type="button" class="add" (click)="$event.stopPropagation(); addGuest.emit()" (keydown.enter)="$event.stopPropagation()"
               [attr.aria-label]="'PARTY_ADD_GUEST' | translate">
         <mat-icon>person_add</mat-icon> <span class="wide">{{ "PARTY_ADD_GUEST" | translate }}</span>
       </button>
+      }
     </div>
   `,
   styles: `
@@ -40,5 +42,6 @@ export class PartyStripComponent {
   readonly party = input.required<Party>();
   readonly opened = output<void>();
   readonly addGuest = output<void>();
+  protected readonly guestsMax = PARTY_GUESTS_MAX;
   protected readonly count = computed(() => Object.keys(this.party().guests ?? {}).length);
 }

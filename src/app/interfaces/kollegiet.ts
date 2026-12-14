@@ -335,6 +335,12 @@ export function noteUp(t: PostThread, now = Date.now()): boolean {
   return noteEndsAt(t) > now;
 }
 
+// How many notes a kitchen has up on the board now: expired ones no longer count against
+// NOTES_PER_KITCHEN. Used by the board and by asking to borrow, so the two agree.
+export function notesUp(posts: Post[], kitchenId: string, now = Date.now()): number {
+  return threads(posts).filter(t => t.post.kitchenId === kitchenId && noteUp(t, now)).length;
+}
+
 // Whole days left, rounded up, for "goes in 2 days"; 0 when it is gone.
 export function noteDaysLeft(t: PostThread, now = Date.now()): number {
   return Math.max(0, Math.ceil((noteEndsAt(t) - now) / 864e5));

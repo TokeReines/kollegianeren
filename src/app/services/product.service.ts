@@ -1,7 +1,7 @@
 import {Injectable, inject} from '@angular/core';
 import {addDoc, deleteDoc, doc, getDoc, increment, query, updateDoc, where, writeBatch} from 'firebase/firestore';
-import {Observable} from 'rxjs';
-import {db} from '../firebase';
+import {Observable, switchMap} from 'rxjs';
+import {db, watchSynced} from '../firebase';
 import {EditableProduct, Product, ProductFields, monthKey, tidyProductName} from '../interfaces/product';
 import {AuthService} from './auth.service';
 import {kitchenCollection, watchInKitchen} from './kitchen-data';
@@ -18,6 +18,12 @@ export class ProductService {
 
   list(): Observable<Product[]> {
     return watchInKitchen<Product>(this.auth.kitchenId$, kid => kitchenCollection(kid, 'products'));
+  }
+
+  // Whether list() shows the server's stock and not an old local copy (offline, or the first moment
+  // after opening). A count is measured against the stock on screen, so it waits for this.
+  synced(): Observable<boolean> {
+    return this.auth.kitchenId$.pipe(switchMap(kid => watchSynced(kitchenCollection(kid, 'products'))));
   }
 
   // Only what the buy page shows. Most kitchens keep more inactive products than active ones (Ny8: 43

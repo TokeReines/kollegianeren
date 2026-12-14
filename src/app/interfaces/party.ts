@@ -57,8 +57,10 @@ export interface GuestBuyer {
   hostId: string;
 }
 
+// A party starts when it is made, so it is never upcoming: a screen whose clock is behind the
+// server's still shows the guests at once.
 export function partyState(p: Pick<Party, 'from' | 'to'>, now = Date.now()): BattleState {
-  return battleState(p, now);
+  return battleState({from: Timestamp.fromMillis(0), to: p.to}, now);
 }
 
 // Letters and digits only: it is part of a field path.

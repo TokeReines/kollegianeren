@@ -309,6 +309,15 @@ app-root {
   }
 }
 
+// Dialog content scrolls, so anything that pokes out of it gives a scrollbar or is cut off: the
+// floating label of an outlined field at the top (7px above it), and the 48px touch target of a
+// button or checkbox at the bottom (4px below it). Material leaves no padding there.
+// One class more than Material's ".mat-mdc-dialog-title + .mat-mdc-dialog-content", which sets the top to 0.
+.cdk-overlay-pane .mat-mdc-dialog-container .mat-mdc-dialog-content.mat-mdc-dialog-content {
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+
 // The picture viewer: the whole screen, dark behind the picture.
 .picture-panel .mat-mdc-dialog-surface {
   background: rgb(0 0 0 / 0.92);

@@ -10,6 +10,7 @@ import {MatTooltipModule} from '@angular/material/tooltip';
 import {DecimalPipe} from '@angular/common';
 import {EditableProduct, NewProduct, Product, isLowStock, lacksBeer, margin, shrinkCount, tracksStock} from '../../interfaces/product';
 import {ProductService} from '../../services/product.service';
+import {AuthService} from '../../services/auth.service';
 import {Notify} from '../../services/notify.service';
 import {TranslateService} from '../../services/translate.service';
 import {TranslatePipe} from '../../translate.pipe';
@@ -34,8 +35,12 @@ export class ProductsComponent {
   private readonly notify = inject(Notify);
   private readonly i18n = inject(TranslateService);
   private readonly confirm = inject(Confirm);
+  private readonly auth = inject(AuthService);
 
   private readonly products = toSignal(this.productService.list(), {initialValue: []});
+  // The stock on screen is the server's: until then a count could be measured against an old copy.
+  protected readonly synced = toSignal(this.productService.synced(), {initialValue: false});
+  protected readonly saving = signal(false);
   private readonly sort = viewChild.required(MatSort);
   protected readonly table = new MatTableDataSource<Product>([]);
   // Optælling: walk the fridge and type what is there, then save it all at once (ProductService.count).
@@ -60,7 +65,22 @@ export class ProductsComponent {
     effect(() => this.table.sort = this.sort());
     // While counting, only the products whose stock is followed.
     effect(() => this.table.data = this.counting() ? this.products().filter(tracksStock) : this.products());
+    // A count in progress survives leaving the page and a reload (the app reloads itself for a new
+    // version when left alone): the stock seen is kept with each number, so it still adds up.
+    const saved = readCount(this.draftKey());
+    if (saved) {
+      this.counts.set(saved);
+      this.counting.set(true);
+    }
+    effect(() => writeCount(this.draftKey(), this.counting() ? this.counts() : null));
   }
+
+  private draftKey() {
+    return `kollegianeren.count.${this.auth.membership()?.kitchenId ?? ''}`;
+  }
+
+  // Rows keep their inputs when a sale changes the list, so the keyboard stays open while counting.
+  protected readonly trackById = (_: number, p: Product) => p.id;
 
   protected edit(product: Product | null = null) {
     this.dialog.open<ProductDialogComponent, Product | null, EditableProduct | NewProduct>(ProductDialogComponent,
@@ -86,6 +106,9 @@ export class ProductsComponent {
   }
 
   protected typeCount(product: Product, raw: string) {
+    if (!this.synced()) {
+      return;
+    }
     this.counts.update(c => ({...c, [product.id]: {raw, seen: c[product.id]?.seen ?? product.stock ?? 0}}));
   }
 
@@ -105,6 +128,10 @@ export class ProductsComponent {
 
   protected async saveCount() {
     const {rows, units, kr} = this.countResult();
+    if (this.saving() || !this.synced()) {
+      return;
+    }
+    this.saving.set(true);
     try {
       await this.productService.count(rows.map(r => ({product: r.product, seen: r.seen, counted: r.counted})));
       this.notify.info(units
@@ -114,6 +141,8 @@ export class ProductsComponent {
       this.counts.set({});
     } catch (e) {
       this.notify.error(e);
+    } finally {
+      this.saving.set(false);
     }
   }
 
@@ -126,5 +155,26 @@ export class ProductsComponent {
     if (await this.confirm.ask({title: `${t('DELETE')} ${product.name}?`, message: t('PRODUCTS_DELETE_CONFIRM'), confirm: t('DELETE'), danger: true})) {
       this.productService.delete(product).catch(this.notify.error);
     }
+  }
+}
+
+function readCount(key: string): Record<string, {raw: string, seen: number}> | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as Record<string, {raw: string, seen: number}> | null;
+    return saved && Object.keys(saved).length ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCount(key: string, counts: Record<string, {raw: string, seen: number}> | null) {
+  try {
+    if (counts && Object.keys(counts).length) {
+      sessionStorage.setItem(key, JSON.stringify(counts));
+    } else {
+      sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Private mode or full: the count stays on the page only.
   }
 }

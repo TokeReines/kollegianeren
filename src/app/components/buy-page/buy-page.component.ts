@@ -9,7 +9,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {Product, fitsStock, isLowStock, stockLeft} from '../../interfaces/product';
-import {GuestBuyer, Party, PartyGuest, guestKey} from '../../interfaces/party';
+import {GuestBuyer, PARTY_GUESTS_MAX, Party, PartyGuest, guestKey} from '../../interfaces/party';
 import {User, byRoom} from '../../interfaces/user';
 import {ProductService} from '../../services/product.service';
 import {PurchaseService} from '../../services/purchase.service';
@@ -277,7 +277,7 @@ export class BuyPageComponent {
   // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name. On a screen
   // locked to buying, only with the lock's code: a made-up guest would drink on a host's bill.
   protected async addGuest(party: Party) {
-    if (!(await lockCodeOk(this.dialog, this.auth))) {
+    if (Object.keys(party.guests ?? {}).length >= PARTY_GUESTS_MAX || !(await lockCodeOk(this.dialog, this.auth))) {
       return;
     }
     const {GuestDialogComponent} = await import('../party/party-dialogs');

@@ -13,13 +13,14 @@ const party = (extra: Partial<Party> = {}): Party => ({
 const residents = [{id: 'b', name: 'Bo', room: '334'}, {id: 'a', name: 'Anna', room: '328'}];
 
 describe('parties with guests', () => {
-  it('is on between its times, and only then are its guests on the buy page', () => {
+  it('is on until it ends, and only then are its guests on the buy page', () => {
     expect(partyState(party(), NOW)).toBe('live');
-    expect(partyState(party(), NOW - 3600e3 - 1)).toBe('upcoming');
     expect(partyState(party(), NOW + 9 * 3600e3)).toBe('ended');
     expect(liveGuests([party()], NOW).map(g => g.name)).toEqual(['Emil', 'Jonas', 'Sofie']);
     expect(liveGuests([party()], NOW + 10 * 3600e3)).toEqual([]);
-    expect(liveGuests([party({id: 'p2', from: Timestamp.fromMillis(NOW + 3600e3)})], NOW)).toEqual([]);
+    // Started by the server's clock: a screen whose clock is behind still has the guests at once.
+    expect(partyState(party(), NOW - 3600e3 - 1)).toBe('live');
+    expect(liveGuests([party({id: 'p2', from: Timestamp.fromMillis(NOW + 60e3)})], NOW).map(g => g.name)).toEqual(['Emil', 'Jonas', 'Sofie']);
   });
 
   it('lists the guests under their hosts, hosts by room and guests by name', () => {

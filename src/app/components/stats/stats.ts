@@ -1,3 +1,4 @@
+import {Product} from '../../interfaces/product';
 import {Timestamp} from 'firebase/firestore';
 import {Purchase} from '../../interfaces/purchase';
 import {isBillLine} from '../../interfaces/meal';
@@ -15,6 +16,8 @@ export interface Stats {
   heat: number[][];
   // Four thresholds splitting the non-empty heat cells into five levels.
   heatSteps: number[];
+  // The products as read for the cost prices, for svind (Product.shrink). Set by StatsService.
+  catalogue?: Pick<Product, 'id' | 'name' | 'shrink' | 'price' | 'retailPrice'>[];
 }
 
 // Midnight at the start of a period of `days` days that ends today.

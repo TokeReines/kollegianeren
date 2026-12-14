@@ -91,7 +91,8 @@
           <button type="button" class="tile resident guest" [class.selected]="isBuyer(g.key)" [attr.aria-pressed]="isBuyer(g.key)"
                   [attr.aria-label]="g.name + ', ' + ('PARTY_GUEST_OF' | translate) + ' ' + hostRoom(g)"
                   (click)="toggleBuyer(g.key, $event)" (contextmenu)="toggleBuyer(g.key, $event)">
-            <app-resident-avatar [resident]="g" [size]="48" />
+            <!-- Seeded by the guest's id, as on the party card, so a guest has one face. -->
+            <app-resident-avatar [resident]="g" [seed]="g.guestId" [size]="48" />
             <span class="text">
               <span class="name">{{ g.name }}</span>
               <span class="room">{{ hostRoom(g) }}</span>

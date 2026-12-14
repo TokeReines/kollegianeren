@@ -1,7 +1,7 @@
 import {Timestamp} from 'firebase/firestore';
 import {
   Battle, KEvent, Kudos, Post, Standing, Tally, addTick, badgeList, kudosSummary, battleState, burst, during, earnedAchievements, highfiveId, isInvited, kollegietNotices, newsNotices,
-  canRenew, noteEndsAt, noteUp, pollId, renewedUntil, rsvpCounts, saleUnits, score, scoreboard, sortNotices, threads,
+  canRenew, noteEndsAt, noteUp, notesUp, pollId, renewedUntil, rsvpCounts, saleUnits, score, scoreboard, sortNotices, threads,
 } from './interfaces/kollegiet';
 import {Proposal, proposalNotices, sortProposals} from './interfaces/proposal';
 
@@ -95,6 +95,15 @@ describe('kollegiet board', () => {
     // keepUntil never shortens it.
     const [fresh] = threads([{...post('n', NOW), keepUntil: T(NOW + D)}]);
     expect(noteEndsAt(fresh)).toBe(NOW + 14 * D);
+  });
+
+  it('counts only the notes a kitchen still has up, not its expired ones or its replies', () => {
+    const D = 24 * H;
+    const posts = [post('old', NOW - 20 * D), post('new', NOW - D), post('r', NOW, 'old'), {...post('b', NOW), kitchenId: 'B'}];
+    // The reply brings "old" back up; B's note is B's.
+    expect(notesUp(posts, 'A', NOW)).toBe(2);
+    expect(notesUp([post('old', NOW - 20 * D), post('new', NOW - D)], 'A', NOW)).toBe(1);
+    expect(notesUp(posts, 'C', NOW)).toBe(0);
   });
 
   it('offers Forlæng once 14 days or less are left, for a month from now', () => {
