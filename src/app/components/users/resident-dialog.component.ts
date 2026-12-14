@@ -29,7 +29,7 @@ import {notBlank} from '../../validators';
           <input matInput formControlName="room" maxlength="10" autocomplete="off">
         </mat-form-field>
       </div>
-      <app-image-picker kind="resident" [name]="name()" [(image)]="image" [(clId)]="clId" />
+      <app-image-picker kind="resident" [name]="name()" [seed]="resident?.id" [(image)]="image" [(clId)]="clId" />
       <mat-checkbox formControlName="active">{{ "ACTIVE" | translate }}</mat-checkbox>
     </form>
     <mat-dialog-actions align="end">
