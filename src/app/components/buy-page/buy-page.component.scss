@@ -65,9 +65,6 @@
     flex: none;
   }
 
-  &.mine {
-    border-style: dashed;
-  }
 }
 
 .dot {
@@ -90,19 +87,27 @@
   }
 }
 
-// One battle strip, whatever the number of battles, and the link to the rest beside it.
-.battles {
+// "Lige nu": the chips side by side, wrapping on a tablet; one row that scrolls sideways on a phone.
+.now {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
 
-  app-battle-ticker {
-    flex: 1;
-    min-width: 0;
+  app-who-is-coming {
+    margin: 0 -10px 0 -4px;
   }
 
-  .more-battles {
-    flex: none;
+  @media (max-width: 760px) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -12px;
+    padding: 0 12px;
+
+    > * {
+      flex: none;
+    }
   }
 }
 
@@ -279,10 +284,16 @@
   border-color: var(--mat-sys-tertiary);
 }
 
-// Three buttons by "Varer": on a phone the icons say it.
+// Fest and Battle in the top app bar, and Seneste køb in the bar: on a phone the icons say it.
 @media (max-width: 520px) {
   .wide {
     display: none;
+  }
+
+  // Only the icon: as narrow as an icon button.
+  .page-action, .recent {
+    min-width: 48px;
+    padding: 0 12px;
   }
 }
 
@@ -414,6 +425,10 @@
   text-align: center;
 }
 
+.recent {
+  flex: none;
+}
+
 // Phones: the panes stack and the page scrolls; the bar stays at the bottom.
 @media (max-width: 760px) {
   :host {
@@ -441,6 +456,12 @@
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+
+    // Nothing chosen: the hint (or the last sale) and Seneste køb on one line.
+    &.idle {
+      flex-direction: row;
+      align-items: center;
+    }
   }
 
   .last-sale.compact {

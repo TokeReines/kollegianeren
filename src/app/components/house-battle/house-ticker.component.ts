@@ -8,56 +8,37 @@ import {ResidentAvatarComponent} from '../shared/resident-avatar.component';
 import {houseIcon} from './house-battle-card.component';
 import {liveBoard} from '../kollegiet/live-board';
 
-const SHOWN = 6;
+const SHOWN = 3;
 
-// A live battle inside the kitchen on the buy page, to look at: the top of the standings in a
-// line, and a pop when someone moves. A tap opens the kitchen's battles (HouseBattlesPanelComponent).
+// A live battle inside the kitchen, as a chip in the buy page's "Lige nu" row: its name and the top
+// three, with a pop when someone moves. A tap opens the kitchen's battles (HouseBattlesPanelComponent).
 @Component({
   selector: 'app-house-ticker',
   imports: [MatIconModule, ResidentAvatarComponent, TranslatePipe],
   template: `
-    <div class="ticker" role="button" tabindex="0" (click)="opened.emit()" (keydown.enter)="opened.emit()"
+    <div class="now-chip" role="button" tabindex="0" (click)="opened.emit()" (keydown.enter)="opened.emit()"
          [attr.aria-label]="('HOUSE_TITLE' | translate) + ': ' + battle().title">
-      <span class="title">
-        <mat-icon>{{ icon() }}</mat-icon>
-        <b>{{ battle().title }}</b>
-      </span>
-      <ol class="rows">
-        @for (r of rows(); track r.userId) {
-          <li [class.bump]="live.bumped().has(r.userId)" [attr.aria-label]="('KOL_RANK' | translate) + ' ' + r.rank + ': ' + r.resident.name + ', ' + r.score">
-            @if (r.rank === 1 && r.score > 0) {
-              <span class="cup" aria-hidden="true">🏆</span>
-            } @else {
-              <span class="rank" aria-hidden="true">{{ r.rank }}</span>
-            }
-            <app-resident-avatar [resident]="r.resident" [size]="24" />
-            <span aria-hidden="true">{{ r.resident.name }}</span>
-            <span class="score" aria-hidden="true"><b>{{ r.score }}</b></span>
-          </li>
-        } @empty {
-          <li class="none">{{ "HOUSE_EMPTY_" + battle().who | translate }}</li>
-        }
-      </ol>
+      <span class="now-dot" aria-hidden="true"></span>
+      <mat-icon>{{ icon() }}</mat-icon>
+      <b>{{ battle().title }}</b>
+      @for (r of rows(); track r.userId) {
+        <span class="row" [class.bump]="live.bumped().has(r.userId)"
+              [attr.aria-label]="('KOL_RANK' | translate) + ' ' + r.rank + ': ' + r.resident.name + ', ' + r.score">
+          @if (r.rank === 1 && r.score > 0) { <span aria-hidden="true">🏆</span> }
+          <app-resident-avatar [resident]="r.resident" [size]="24" />
+          <b aria-hidden="true">{{ r.score }}</b>
+        </span>
+      } @empty {
+        <span class="sub">{{ "HOUSE_EMPTY_" + battle().who | translate }}</span>
+      }
     </div>
   `,
   styles: `
-    :host { display: block; flex: 1; min-width: 0; }
-    .ticker { display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 12px; border-radius: 14px; min-height: 40px; box-sizing: border-box;
-      background: var(--mat-sys-surface-container); border: 1px solid var(--mat-sys-tertiary); min-width: 0; cursor: pointer; }
-    .title { display: flex; align-items: center; gap: 6px; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
-    .title b { overflow: hidden; text-overflow: ellipsis; }
-    .title mat-icon { color: var(--mat-sys-tertiary); }
-    .rows { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; min-width: 0; flex: 1; scrollbar-width: none; }
-    li { display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: 16px; white-space: nowrap;
-      background: var(--mat-sys-surface-container-high); transition: background-color 300ms; }
-    li.bump { background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); }
-    li.none { background: none; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
-    .rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-      font: var(--mat-sys-label-medium); background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); }
-    .cup { flex: none; width: 22px; text-align: center; }
-    .score { padding-left: 8px; border-left: 1px solid var(--mat-sys-outline-variant); }
-    .score b { font: var(--mat-sys-label-large); font-variant-numeric: tabular-nums; }
-    @media (max-width: 760px) { .title b { display: none; } .ticker { gap: 8px; } }
+    :host { display: block; min-width: 0; }
+    .row { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 14px;
+      background: var(--mat-sys-surface-container); transition: background-color 300ms; }
+    .row b { font: var(--mat-sys-label-large); font-variant-numeric: tabular-nums; }
+    .row.bump { background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); }
   `,
 })
 export class HouseTickerComponent {

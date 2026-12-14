@@ -7,9 +7,13 @@ import {MatIconModule} from '@angular/material/icon';
 import {NoticeService} from '../../services/notice.service';
 import {TranslatePipe} from '../../translate.pipe';
 import {UsageService} from '../../services/usage.service';
+import {NoticeKind} from '../../interfaces/kollegiet';
 
-// What is waiting for the kitchen: a filled strip under the top bar on every page, until it is
-// opened. Toke's messages and news are not shown on Aktuelt, Kollegiet's own things not on Kollegiet.
+const BANNER: NoticeKind[] = ['maker', 'live'];
+
+// What cannot wait for the bell: a message from Toke, or a call from another kitchen to come over
+// now. A strip under the top bar on every page until it is read or answered (a call is on the buy
+// page itself). News, invitations, challenges and high-fives are under the bell only.
 @Component({
   selector: 'app-message-banner',
   imports: [MatButtonModule, MatIconModule, RouterLink, TranslatePipe],
@@ -43,5 +47,5 @@ export class MessageBannerComponent {
   protected readonly path = toSignal(this.router.events.pipe(
     filter(e => e instanceof NavigationEnd),
     map(() => this.router.url.split(/[?#]/)[0])), {initialValue: this.router.url.split(/[?#]/)[0]});
-  protected readonly shown = computed(() => this.notices.notices().find(n => !this.notices.hiddenOn(n, this.path())) ?? null);
+  protected readonly shown = computed(() => this.notices.notices().find(n => BANNER.includes(n.kind) && !this.notices.hiddenOn(n, this.path())) ?? null);
 }

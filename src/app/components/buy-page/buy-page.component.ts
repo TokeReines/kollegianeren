@@ -1,4 +1,4 @@
-import {Component, DestroyRef, computed, effect, inject, signal, untracked} from '@angular/core';
+import {Component, DestroyRef, TemplateRef, computed, effect, inject, signal, untracked, viewChild} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {DatePipe, DecimalPipe} from '@angular/common';
 import {map} from 'rxjs';
@@ -9,7 +9,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {Product, fitsStock, isLowStock, stockLeft} from '../../interfaces/product';
-import {GuestBuyer, PARTY_GUESTS_MAX, Party, PartyGuest, guestKey} from '../../interfaces/party';
+import {GuestBuyer, guestKey} from '../../interfaces/party';
 import {User, byRoom} from '../../interfaces/user';
 import {ProductService} from '../../services/product.service';
 import {PurchaseService} from '../../services/purchase.service';
@@ -30,6 +30,7 @@ import {HouseTickerComponent} from '../house-battle/house-ticker.component';
 import {PartyStripComponent} from '../party/party-strip.component';
 import {HouseBattleService} from '../../services/house-battle.service';
 import {PartyService} from '../../services/party.service';
+import {ToolbarActions} from '../../services/toolbar-actions.service';
 import {KitchenChipComponent} from '../kollegiet/kitchen-chip.component';
 import {WhoIsComingComponent} from '../kollegiet/who-is-coming.component';
 
@@ -145,10 +146,16 @@ export class BuyPageComponent {
     [...this.liveBattles()].sort((a, b) => a.to.toMillis() - b.to.toMillis())[0] ?? null);
 
 
+  // Fest and Battle are for the whole page, so they go in the top app bar while it is shown.
+  private readonly toolbarActions = viewChild.required<TemplateRef<unknown>>('toolbarActions');
+
   constructor() {
+    const actions = inject(ToolbarActions).template;
+    effect(() => actions.set(this.toolbarActions()));
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.timer);
       clearTimeout(this.idleTimer);
+      actions.set(null);
     });
     // Every change to the choice (from a tap or the keyboard) starts the wait over.
     effect(() => {
@@ -279,17 +286,6 @@ export class BuyPageComponent {
     }
     const {PartyPanelComponent} = await import('../party/party-panel.component');
     this.dialog.open(PartyPanelComponent, {width: '640px', maxWidth: '96vw', autoFocus: 'dialog'});
-  }
-
-  // "Tilføj gæst" on a party's strip: someone just turned up, so straight to their name. Not on a
-  // screen locked to buying: a made-up guest would drink on a host's bill.
-  protected async addGuest(party: Party) {
-    if (Object.keys(party.guests ?? {}).length >= PARTY_GUESTS_MAX || this.locked()) {
-      return;
-    }
-    const {GuestDialogComponent} = await import('../party/party-dialogs');
-    this.dialog.open(GuestDialogComponent, {width: '520px', maxWidth: '94vw', data: party})
-      .afterClosed().subscribe((guest?: PartyGuest) => guest && this.party.addGuest(party, guest).catch(this.notify.error));
   }
 
   private onlyLeft(product: Product): string {

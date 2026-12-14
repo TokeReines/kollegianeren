@@ -2,16 +2,15 @@
   display: block;
 }
 
-// In a colour nothing else on the pages uses, with an icon that rings now and then.
+// A calm container colour that reads in light and dark, with an icon that rings now and then.
 .banner {
   display: flex;
   align-items: center;
   gap: 4px;
   margin: 4px 12px 8px;
   border-radius: 16px;
-  background: var(--mat-sys-tertiary);
-  color: var(--mat-sys-on-tertiary);
-  box-shadow: var(--mat-sys-level2);
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
 }
 
 .open {
@@ -27,7 +26,7 @@
   -webkit-tap-highlight-color: transparent;
 
   &:hover {
-    background: color-mix(in srgb, var(--mat-sys-on-tertiary) 8%, var(--mat-sys-tertiary));
+    background: color-mix(in srgb, var(--mat-sys-on-tertiary-container) 8%, var(--mat-sys-tertiary-container));
   }
 
   &:focus-visible {
@@ -39,7 +38,7 @@
 .dismiss {
   flex: none;
   margin-right: 6px;
-  color: var(--mat-sys-on-tertiary);
+  color: var(--mat-sys-on-tertiary-container);
 }
 
 .icon {
@@ -49,8 +48,8 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--mat-sys-on-tertiary);
-  color: var(--mat-sys-tertiary);
+  background: var(--mat-sys-tertiary);
+  color: var(--mat-sys-on-tertiary);
   // A few rings when it appears, then still: tablets show it all day.
   animation: ring 4s ease-in-out 3;
 }
@@ -82,8 +81,8 @@
   height: 40px;
   padding: 0 12px 0 16px;
   border-radius: 20px;
-  background: var(--mat-sys-on-tertiary);
-  color: var(--mat-sys-tertiary);
+  background: var(--mat-sys-tertiary);
+  color: var(--mat-sys-on-tertiary);
   font: var(--mat-sys-label-large);
 }
 

@@ -22,35 +22,31 @@
     }
   </div>
 }
-@if (myLiveCall(); as e) {
-  <div class="live-call mine" role="status">
-    <span class="dot" aria-hidden="true"></span>
-    <span class="what"><b>📣 {{ "KOL_LIVE_YOURS" | translate }}: {{ e.title }}</b>
-      <span class="hint">{{ "KOL_LIVE_UNTIL" | translate }} {{ e.endsAt.toDate() | date:'HH:mm' }}</span></span>
-    <app-who-is-coming [event]="e" [host]="true" />
-  </div>
-}
-
-@if (featuredBattle(); as b) {
-  <div class="battles" [inert]="locked()">
-    <app-battle-ticker [battle]="b" />
-    @if (liveBattles().length > 1 && !locked()) {
-      <a mat-stroked-button class="more-battles" routerLink="/kollegiet" [queryParams]="{tab: 'battles'}">
-        +{{ liveBattles().length - 1 }} {{ (liveBattles().length === 2 ? "KOL_MORE_BATTLE" : "KOL_MORE_BATTLES") | translate }}
-      </a>
+<!-- "Lige nu": what is on, one chip each, in one row. Your own call, the battles, the parties. -->
+@if (myLiveCall() || featuredBattle() || houseBattles().length || liveParties().length) {
+  <div class="now" [attr.aria-label]="'BUY_NOW' | translate" role="group">
+    @if (myLiveCall(); as e) {
+      <div class="now-chip still" role="status">
+        <span class="now-dot" aria-hidden="true"></span>
+        <b>📣 {{ "KOL_LIVE_YOURS" | translate }}</b>
+        <span class="sub">{{ "KOL_LIVE_UNTIL" | translate }} {{ e.endsAt.toDate() | date:'HH:mm' }}</span>
+        <app-who-is-coming [event]="e" [host]="true" />
+      </div>
     }
-  </div>
-}
-
-@for (b of houseBattles(); track b.id) {
-  <div class="battles" [inert]="locked()">
-    <app-house-ticker [battle]="b" (opened)="openBattles()" />
-  </div>
-}
-
-@for (p of liveParties(); track p.id) {
-  <div class="battles">
-    <app-party-strip [party]="p" [locked]="locked()" (opened)="openParties()" (addGuest)="addGuest(p)" />
+    @if (featuredBattle(); as b) {
+      <app-battle-ticker [battle]="b" [inert]="locked()" />
+      @if (liveBattles().length > 1 && !locked()) {
+        <a class="now-chip" routerLink="/kollegiet" [queryParams]="{tab: 'battles'}">
+          +{{ liveBattles().length - 1 }} {{ (liveBattles().length === 2 ? "KOL_MORE_BATTLE" : "KOL_MORE_BATTLES") | translate }}
+        </a>
+      }
+    }
+    @for (b of houseBattles(); track b.id) {
+      <app-house-ticker [battle]="b" [inert]="locked()" (opened)="openBattles()" />
+    }
+    @for (p of liveParties(); track p.id) {
+      <app-party-strip [party]="p" [locked]="locked()" (opened)="openParties()" />
+    }
   </div>
 }
 
@@ -58,11 +54,6 @@
   <section class="pane" [attr.aria-label]="'BUY_PRODUCTS' | translate">
     <header>
       <h2>{{ "BUY_PRODUCTS" | translate }}</h2>
-      @if (!locked()) {
-        <button mat-button class="history" (click)="openBattles()" [attr.aria-label]="'HOUSE_BUTTON' | translate"><mat-icon>emoji_events</mat-icon> <span class="wide">{{ "HOUSE_BUTTON" | translate }}</span></button>
-        <button mat-button class="history" (click)="openParties()" [attr.aria-label]="'PARTY_BUTTON' | translate"><mat-icon>celebration</mat-icon> <span class="wide">{{ "PARTY_BUTTON" | translate }}</span></button>
-      }
-      <button mat-button class="history" (click)="openHistory()" [attr.aria-label]="'BEERSYSTEM_HISTORY' | translate"><mat-icon>history</mat-icon> <span class="wide">{{ "BEERSYSTEM_HISTORY" | translate }}</span></button>
     </header>
     <div class="grid products">
       @for (p of products(); track p.id) {
@@ -120,7 +111,15 @@
   </section>
 </div>
 
-<footer class="bar">
+<!-- In the top app bar (ToolbarActions): what the whole page can start. Not on a screen locked to buying. -->
+<ng-template #toolbarActions>
+  @if (!locked()) {
+    <button mat-button class="page-action" (click)="openBattles()" [attr.aria-label]="'HOUSE_BUTTON' | translate"><mat-icon>emoji_events</mat-icon> <span class="wide">{{ "HOUSE_BUTTON" | translate }}</span></button>
+    <button mat-button class="page-action" (click)="openParties()" [attr.aria-label]="'PARTY_BUTTON' | translate"><mat-icon>celebration</mat-icon> <span class="wide">{{ "PARTY_BUTTON" | translate }}</span></button>
+  }
+</ng-template>
+
+<footer class="bar" [class.idle]="!product()">
   @if (confirmation(); as text) {
     <div class="last-sale" role="status" [class.compact]="!!product()">
       <mat-icon>check_circle</mat-icon>
@@ -155,7 +154,13 @@
         <button mat-flat-button class="buy-button" [disabled]="!buyers().length" (click)="buy()">{{ "BEERSYSTEM_BUY" | translate }}</button>
       </div>
     </div>
-  } @else if (!confirmation()) {
-    <p class="hint start">{{ "BUY_START" | translate }}</p>
+  } @else {
+    @if (!confirmation()) {
+      <p class="hint start">{{ "BUY_START" | translate }}</p>
+    }
+    <!-- To take back a wrong tap: part of buying, so here, and on a locked screen too. -->
+    <button mat-button class="recent" (click)="openHistory()" [attr.aria-label]="'BEERSYSTEM_HISTORY' | translate">
+      <mat-icon>history</mat-icon> <span class="wide">{{ "BEERSYSTEM_HISTORY" | translate }}</span>
+    </button>
   }
 </footer>

@@ -11,62 +11,34 @@ import {TranslatePipe} from '../../translate.pipe';
 import {KitchenChipComponent} from './kitchen-chip.component';
 import {liveBoard} from './live-board';
 
-// One live battle on the buy page, to look at: the standings in a line and a pop when a kitchen
-// moves. Gym taps are on the battle's card in Kollegiet. Only for kitchens in the battle, so only their tablets listen.
+// One live battle between kitchens, as a chip in the buy page's "Lige nu" row: its name and the
+// top three kitchens, with a pop when one moves. A tap opens the battle in Kollegiet, where the gym
+// taps are. Only for kitchens in the battle, so only their tablets listen.
 @Component({
   selector: 'app-battle-ticker',
   imports: [RouterLink, MatIconModule, KitchenChipComponent, TranslatePipe],
   template: `
-    <div class="ticker">
-      <a class="title" [routerLink]="['/kollegiet/battle', battle().id]">
-        <mat-icon>{{ icon() }}</mat-icon>
-        <b>{{ battle().title }}</b>
-      </a>
-      <ol class="rows">
-        @for (r of rows(); track r.kitchenId) {
-          <!-- The place in a circle (the cup for the one ahead), the kitchen, and its number with what it counts. -->
-          <li [class.mine]="r.kitchenId === me()" [class.bump]="live.bumped().has(r.kitchenId)"
+    <a class="now-chip" [routerLink]="['/kollegiet/battle', battle().id]">
+      <span class="now-dot" aria-hidden="true"></span>
+      <mat-icon>{{ icon() }}</mat-icon>
+      <b>{{ battle().title }}</b>
+      @for (r of rows().slice(0, 3); track r.kitchenId) {
+        <span class="row" [class.mine]="r.kitchenId === me()" [class.bump]="live.bumped().has(r.kitchenId)"
               [attr.aria-label]="('KOL_RANK' | translate) + ' ' + r.rank + ': ' + kollegiet.card(r.kitchenId).name + ', ' + r.score + ' ' + (unit() | translate)">
-            @if (r.rank === 1 && r.score > 0) {
-              <span class="cup" aria-hidden="true">🏆</span>
-            } @else {
-              <span class="rank" aria-hidden="true">{{ r.rank }}</span>
-            }
-            <app-kitchen-chip [kitchenId]="r.kitchenId" />
-            <span class="score" aria-hidden="true"><b>{{ r.score }}</b> {{ unit() | translate }}</span>
-          </li>
-        }
-      </ol>
-      @for (x of live.bumps(); track x.at + x.id) {
-        @if (x.id !== me()) {
-          <span class="toast">{{ kollegiet.card(x.id).emoji }} +{{ x.n }}</span>
-        }
+          @if (r.rank === 1 && r.score > 0) { <span aria-hidden="true">🏆</span> }
+          <app-kitchen-chip [kitchenId]="r.kitchenId" [iconOnly]="true" />
+          <b aria-hidden="true">{{ r.score }}</b>
+        </span>
       }
-    </div>
+    </a>
   `,
   styles: `
-    :host { display: block; }
-    .ticker { display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 12px; border-radius: 14px; min-height: 40px; box-sizing: border-box;
-      background: var(--mat-sys-surface-container); border: 1px solid var(--mat-sys-tertiary); min-width: 0; }
-    .title { display: flex; align-items: center; gap: 6px; color: inherit; text-decoration: none; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
-    .title b { overflow: hidden; text-overflow: ellipsis; }
-    .title mat-icon { color: var(--mat-sys-tertiary); }
-    .rows { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; min-width: 0; flex: 1; --chip-size: 24px; }
-    li { display: flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: 16px; white-space: nowrap;
-      background: var(--mat-sys-surface-container-high); transition: background-color 300ms; }
-    li.mine { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
-    li.bump { background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); }
-    .rank { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-      font: var(--mat-sys-label-medium); background: var(--mat-sys-surface); border: 1px solid var(--mat-sys-outline-variant); }
-    .cup { flex: none; width: 22px; text-align: center; }
-    .score { padding-left: 8px; border-left: 1px solid var(--mat-sys-outline-variant); font: var(--mat-sys-label-medium); }
-    .score b { font: var(--mat-sys-label-large); font-variant-numeric: tabular-nums; }
-    .toast { flex: none; padding: 4px 12px; border-radius: 14px; background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary);
-      font: var(--mat-sys-label-large); animation: pop 400ms ease-out; }
-    @keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-    @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
-    .rows { scrollbar-width: none; }
-    @media (max-width: 760px) { .title b { display: none; } .ticker { gap: 8px; } }
+    :host { display: block; min-width: 0; }
+    .row { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 14px; --chip-size: 24px;
+      background: var(--mat-sys-surface-container); transition: background-color 300ms; }
+    .row b { font: var(--mat-sys-label-large); font-variant-numeric: tabular-nums; }
+    .row.mine { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
+    .row.bump { background: var(--mat-sys-tertiary); color: var(--mat-sys-on-tertiary); }
   `,
 })
 export class BattleTickerComponent {

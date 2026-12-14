@@ -1093,5 +1093,6 @@
   "PRODUCTS_COUNT_PRODUCT": "vare talt",
   "PRODUCTS_COUNT_OFFLINE": "Venter på forbindelse. Lageret, I tæller op imod, skal være det aktuelle.",
   "USAGE_DO_LOCK": "Skærm låst til køb",
-  "USAGE_DO_UNLOCK": "Skærm låst op"
+  "USAGE_DO_UNLOCK": "Skærm låst op",
+  "BUY_NOW": "Lige nu"
 }

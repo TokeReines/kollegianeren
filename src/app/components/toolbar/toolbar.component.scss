@@ -10,6 +10,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
+  // The kitchen's name keeps its room before the pins do; a long one still ends in "…".
+  flex: 0 0 auto;
+  max-width: 45%;
 }
 
 // Tablets: the menu button lines up with the rail's icons (88px rail, 48px button), and the title
@@ -41,7 +44,8 @@
   background: var(--mat-sys-tertiary-container);
   color: var(--mat-sys-on-tertiary-container);
   text-decoration: none;
-  flex: 0 1 auto;
+  // Short of room (a phone, with the page's actions too), the pins give way before the kitchen's name.
+  flex: 0 100 auto;
 }
 
 .pin {
@@ -127,4 +131,12 @@
       display: none;
     }
   }
+}
+
+// The page's own actions (ToolbarActions), before the bell: icon and word, only the icon on a phone.
+.page-actions {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-right: 4px;
 }

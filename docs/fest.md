@@ -41,11 +41,12 @@ drinks as the host's. A host with two guests in one sale gets both (one battle w
 
 ## The evening
 
-- **Making one:** the "Fest" button on the buy page, by "Battle" and "Seneste køb". Any of the
+- **Making one:** the "Fest" button in the top bar of the buy page, by "Battle". Any of the
   kitchen's logins, the tablet too. A party has no times to fill in: it starts now and runs until
-  someone stops it. A guest who turns up at two at night is added there and then ("Tilføj gæst" on
-  the strip or the card).
-- **While it is on:** a strip above the buy page, and the guests above the residents under
+  someone stops it. A guest who turns up at two at night is added there and then: a tap on the
+  party's chip in "Lige nu" opens the panel, and "Tilføj gæst" is on the party's card. One way
+  only, like the battle chips.
+- **While it is on:** a chip in the "Lige nu" row above the buy page, and the guests above the residents under
   "Gæster", each with the host's room. A guest is chosen like a resident, also together with
   residents. A guest whose host has moved out is not shown.
 - **Stopping:** "Stop festen" on the card, by any login (the tablet too), sets `to` to now. The
@@ -97,8 +98,8 @@ as a salted hash (`interfaces/lock.ts`). Locked, the screen acts as a tablet log
 (`AuthService.locked`, which `canManage` and `manageGuard` respect), only Ølsystem can be opened,
 and "Låst til køb" shows in the top bar until the code is typed; after 3 wrong ones each try waits
 30 seconds. A locked screen buys, and takes back its own purchases of the last minute, and that is
-all: the party strip only shows the party (no panel, no "Tilføj gæst"), the parties and battles
-buttons are gone, the battle tickers do nothing and a live call from another kitchen cannot be
+all: the party chip only shows the party (a tap opens nothing), the parties and battles
+buttons are gone, the battle chips do nothing and a live call from another kitchen cannot be
 answered. Adding a guest, stopping a party and the rest take the lock off first. A reload does not
 open it. A forgotten
 code: "Glemt koden?" logs out, and logging in again takes the login's real email and password. The
