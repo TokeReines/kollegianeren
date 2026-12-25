@@ -56,7 +56,7 @@ node ops/deploy-rules.js prod firestore.rules                         # prod rul
 
 Prod is used every day. Deploy there only after the change has run on dev, try it on a preview channel first (`firebase hosting:channel:deploy <name> --project prod`), and tell the kitchens. The full procedure, with checks and timing, is in [docs/prod-release.md](docs/prod-release.md).
 
-Tablets pick up a new version by themselves: the service worker checks every four hours and reloads once the screen has been idle for two minutes. `index.html` and the worker files are served with `no-cache`, the hashed bundles as immutable (`firebase.json`).
+Tablets pick up a new version by themselves: the service worker checks every four hours and when the screen wakes, and the app reloads once the screen has been idle for two minutes. Where the service worker does not run (private or guest browsing, some kiosk browsers), the app fetches `index.html` on the same schedule and reloads when it names another build. `index.html` and the worker files are served with `no-cache`, the hashed bundles as immutable (`firebase.json`).
 
 ## Rollback
 
