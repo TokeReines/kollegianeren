@@ -24,7 +24,7 @@
     "@angular/service-worker": "~22.3.3",
     "@dicebear/core": "^9.4.3",
     "@dicebear/notionists": "^9.4.3",
-    "firebase": "^13.5.0",
+    "firebase": "^13.5.1",
     "rxjs": "~7.8.2",
     "tslib": "^2.9.1",
     "write-excel-file": "^4.1.12"
